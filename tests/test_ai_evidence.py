@@ -22,6 +22,12 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = REPO_ROOT / "scripts" / "ai_evidence.py"
 KEY = "test-key-ai6-0000"
+# Like LiteLLM, the fake proxy routes a known alias to a configured provider model;
+# it never builds a header from the request.
+ROUTES = {
+    "qwen-2.5-7b": "openrouter/fake/qwen-2.5-7b-routed",
+    "cloud-main": "openrouter/fake/cloud-main-routed",
+}
 
 
 class _Proxy(http.server.BaseHTTPRequestHandler):
@@ -52,7 +58,9 @@ class _Proxy(http.server.BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(out)))
-        self.send_header("x-litellm-model-name", f"openrouter/fake/{body['model']}-routed")
+        self.send_header(
+            "x-litellm-model-name", ROUTES.get(body["model"], "openrouter/fake/unknown")
+        )
         if _Proxy.cost is not None:
             self.send_header("x-litellm-response-cost", _Proxy.cost)
         self.end_headers()
