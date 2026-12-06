@@ -17,6 +17,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
   attacker-chosen text, everything else in the SARIF stays byte-identical to
   the `ASCC_LLM=off` run, exit code included (`tests/test_ai_layer_core.py`).
   The narrator itself is not part of this change.
+- The narrator, `ascc_narrator`, behind the extra `narrator` (its one
+  dependency: httpx). It sends the results on chain nodes to an
+  OpenAI-compatible endpoint (`ASCC_LLM_BASE_URL`, `ASCC_LLM_MODEL`, optional
+  `ASCC_LLM_API_KEY`, `ASCC_LLM_TIMEOUT`) inside one data block in which `<`,
+  `>` and `&` are escaped, so scanner text cannot close the block. It ignores
+  proxy variables and never follows redirects. Any failure leaves the SARIF of
+  the `ASCC_LLM=off` run and is reported on stderr. Original injection
+  payloads for tests: `tests/data/injection_payloads.json` (MIT). Checked by
+  `tests/test_narrator.py`, including a fake proxy that returns attacker text.
 
 ### Changed
 

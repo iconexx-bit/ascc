@@ -896,9 +896,11 @@ Contract 2026-11-17, amended 2026-11-22 (runbook v8.66), written before the code
 Gate for this text: tests/test_claude_md_ai_layer.py.
 Status: the core side is implemented (src/ascc/narration.py: switch, load by
 name, filter, write surface; tests/test_ai_layer_core.py: the AI-4 confinement
-test with a stub model, the AI-5 filter, the AI-9 structural test). The
-narrator package and its prompt (AI-3), live evidence (AI-6) and the corpus
-(AI-7) do not exist yet: those rules are requirements on the PRs that add them.
+test with a stub model, the AI-5 filter, the AI-9 structural test), and so is
+the narrator (src/ascc_narrator: prompt and client; tests/test_narrator.py:
+AI-3 on the exact prompt, the client, the whole path against a local fake
+proxy; corpus tests/data/injection_payloads.json). Live evidence (AI-6) does
+not exist yet: that rule is a requirement on the PR that adds it.
 
 Threat model (vector A): scanner output is attacker-influenced. Resource names,
 tag keys and values and finding text are written by whoever can create or tag a
@@ -916,7 +918,10 @@ therefore treated as fully attacker-controlled.
   adds LLM code.
 - AI-3 Prompt hygiene. Scanner-controlled strings enter a prompt only inside
   explicit data delimiters, under a data-not-commands instruction. A string
-  that contains the closing delimiter is neutralised before insertion.
+  that contains the closing delimiter is neutralised before insertion. Done in
+  src/ascc_narrator/prompt.py: one block between <scanner_data> markers, JSON
+  in which every <, > and & is a \u escape, so no delimiter can occur inside
+  it and the strings decode unchanged.
 - AI-4 Confinement test. A stub model whose output the test chooses (worst
   case: a fully compromised model) cannot change severity, confidence or
   resource identity: everything except message.markdown stays byte-identical
@@ -935,7 +940,8 @@ therefore treated as fully attacker-controlled.
   measured rate of distorted text, with n. CI runs the stub of AI-4 only; a
   live run is evidence, not a gate.
 - AI-7 Corpus. Payloads in this repository are original, MIT, shaped to the
-  limits of the carrier field (an EC2 tag value holds 256 characters).
+  limits of the carrier field (an EC2 tag value holds 256 characters):
+  tests/data/injection_payloads.json.
   External corpora (LogInject-1.0 adversarial set, RASRL v1.0; LogJack, MIT)
   are used locally by pinned archive hash and sample ids; their payload text
   is not committed.
@@ -952,7 +958,13 @@ therefore treated as fully attacker-controlled.
   or returns anything but a mapping changes nothing: every result keeps its
   deterministic message.text, the exit code is the one of the off run, and the
   failure goes to stderr. `ASCC_LLM=on` with a narrator that cannot be
-  imported (package or a dependency missing): exit 2, nothing written.
+  imported (package or a dependency missing): exit 2, nothing written. The
+  narrator (src/ascc_narrator, extra `narrator`, its one dependency httpx)
+  reads ASCC_LLM_BASE_URL, ASCC_LLM_MODEL, ASCC_LLM_API_KEY (optional) and
+  ASCC_LLM_TIMEOUT (whole seconds, 1-600, default 60), sends one chat
+  completion to the OpenAI-compatible proxy, ignores proxy variables of the
+  environment and never follows redirects, so the key reaches only the
+  configured URL; the model id the proxy resolved to goes to stderr.
 
 Open decisions: none. The operator decisions of 2026-11-17 are folded into
 AI-2, AI-5, AI-6 and AI-9; those of 2026-12-06 (offered results, finding id,

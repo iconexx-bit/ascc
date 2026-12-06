@@ -110,8 +110,10 @@ def _check_ai_switch() -> Narrate | None:
 def _report_narration(report: NarrationReport) -> None:
     """AI-5, AI-9: what the narrator could not change goes to stderr, never into the SARIF."""
     if report.failed:
+        # repr() keeps control characters in a narrator's error text inert.
         typer.echo(
-            f"Narrator failed; {report.offered} result(s) keep their deterministic text",
+            f"Narrator failed; {report.offered} result(s) keep their deterministic text: "
+            f"{report.error[:200]!r}",
             err=True,
         )
     if report.dropped:
