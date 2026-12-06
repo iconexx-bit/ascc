@@ -497,10 +497,12 @@ while it held.
 
 - `ASCC_LLM=off` ⇒ byte-identical SARIF except message.markdown fields. The
   `ASCC_LLM` switch is implemented (AI-2): unset and `off` write the golden
-  bytes; `on` exits 2 (USAGE) with nothing written, because no AI layer exists
-  yet; any other value exits 2, nothing written; the switch is read before any
-  input file. Pinned by tests/test_ascc_llm_switch.py, which is the CI gate
-  for the narrator when it lands.
+  bytes and never import the narrator; `on` loads the narrator before any
+  input file and exits 2 (USAGE) with nothing written when it cannot be
+  loaded; any other value exits 2, nothing written. With a narrator stub that
+  returns attacker-chosen text, everything but message.markdown stays
+  byte-identical to the off run, exit code included (AI-4). Pinned by
+  tests/test_ascc_llm_switch.py and tests/test_ai_layer_core.py: the CI gate.
 - SARIF output validates against the official 2.1.0 schema, golden and live run
   (tests/test_sarif_schema.py).
 - SARIF `$schema` = the OASIS errata01 URI
@@ -892,8 +894,11 @@ Gate: tests/test_clab.py.
 
 Contract 2026-11-17, amended 2026-11-22 (runbook v8.66), written before the code.
 Gate for this text: tests/test_claude_md_ai_layer.py.
-Status: no LLM code exists. Each rule is a requirement on the first PR that
-adds it, not a description of current behaviour.
+Status: the core side is implemented (src/ascc/narration.py: switch, load by
+name, filter, write surface; tests/test_ai_layer_core.py: the AI-4 confinement
+test with a stub model, the AI-5 filter, the AI-9 structural test). The
+narrator package and its prompt (AI-3), live evidence (AI-6) and the corpus
+(AI-7) do not exist yet: those rules are requirements on the PRs that add them.
 
 Threat model (vector A): scanner output is attacker-influenced. Resource names,
 tag keys and values and finding text are written by whoever can create or tag a
@@ -917,8 +922,9 @@ therefore treated as fully attacker-controlled.
   resource identity: everything except message.markdown stays byte-identical
   to the `ASCC_LLM=off` run, exit code included.
 - AI-5 Output filter. Text bound for message.markdown passes a deterministic
-  filter: no URLs, no Markdown links or images, no HTML. Independent of who
-  renders the SARIF. On a violation the whole text for that finding is
+  filter: no URLs (an email address autolinks, so it counts), no Markdown
+  links or images, no HTML, no text longer than 1000 characters. Independent
+  of who renders the SARIF. On a violation the whole text for that finding is
   dropped and the result keeps its deterministic message.text; the number of
   dropped texts goes to stderr, never into the SARIF.
 - AI-6 Live evidence. Two models through the LiteLLM proxy: a small model
@@ -939,10 +945,18 @@ therefore treated as fully attacker-controlled.
 - AI-9 Packaging. The narrator lives in this repository as a separate package
   behind an install extra; core never imports it (a structural test from the
   first PR that adds it). The narrator returns only a mapping from finding id
-  to text; core applies the AI-5 filter and writes message.markdown.
+  to text; core applies the AI-5 filter and writes message.markdown. It is
+  offered deep copies of the results on chain nodes only (properties.chain_ids
+  not empty); the finding id is the result's partialFingerprints
+  asccDedupKey/v1; keys it was not offered are ignored. A narrator that raises
+  or returns anything but a mapping changes nothing: every result keeps its
+  deterministic message.text, the exit code is the one of the off run, and the
+  failure goes to stderr. `ASCC_LLM=on` with a narrator that cannot be
+  imported (package or a dependency missing): exit 2, nothing written.
 
 Open decisions: none. The operator decisions of 2026-11-17 are folded into
-AI-2, AI-5, AI-6 and AI-9.
+AI-2, AI-5, AI-6 and AI-9; those of 2026-12-06 (offered results, finding id,
+failure, refusal, length limit) into AI-5 and AI-9.
 
 ## Kubernetes
 
