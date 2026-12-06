@@ -69,6 +69,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
   path; `can_access` edges 3 become 2; the chain is unchanged. The fixtures
   have no account-wide check: their SARIF does not change.
   Checked by `tests/test_prowler_account_scope.py`.
+- Categories: on the real output 38 of 43 Prowler IDs, 21 of 22 Checkov IDs
+  and 4 of 5 Trivy IDs had no category and fell to `uncategorized` without a
+  word. The real IDs that fit a category are now mapped (network exposure,
+  public access, encryption at rest, excessive privilege, logging); the rest
+  are listed in each parser's `UNCATEGORIZED_BY_DESIGN`. More nodes of the real
+  output are chain entries; the chain is unchanged. The fixtures use none of
+  the new IDs: their SARIF does not change.
+  Checked by `tests/test_category_coverage.py`.
 - Severity the scanner did not give: open-source Checkov output
   (`severity: null`) stopped every run with exit 70 (`AttributeError`); the
   Trivy string `UNKNOWN` and OCSF `severity_id` 0 became INFO. All of them,
