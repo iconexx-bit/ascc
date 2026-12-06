@@ -11,6 +11,12 @@ dependencies = [
     "rich>=13.7",
 ]
 
+# The AI layer's narrator (CLAUDE.md, "AI layer (A3-AI)", AI-9): a separate
+# package in this repository; core never imports it. Its only third-party
+# dependency is the HTTP client it uses to reach the LiteLLM proxy.
+[project.optional-dependencies]
+narrator = ["httpx>=0.28"]
+
 [project.scripts]
 ascc = "ascc.cli:app"
 
@@ -25,6 +31,7 @@ dev = [
     "ruff==0.16.1",
     "debugpy>=1.8",
     "jsonschema>=4.26.0",
+    "httpx>=0.28",  # the narrator's tests (AI-3, AI-9) run in the dev environment
 ]
 
 # One uv version for the VM and CI (A1, 2026-10-25): uv refuses to run under
@@ -36,6 +43,12 @@ required-version = "==0.13.5"
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+# Two packages in one distribution: core and the narrator (AI-9). The narrator
+# runs only with its extra installed (`ascc[narrator]`): without httpx its
+# import fails and `ASCC_LLM=on` exits 2.
+[tool.hatch.build.targets.wheel]
+packages = ["src/ascc", "src/ascc_narrator"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
