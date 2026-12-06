@@ -31,9 +31,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
   `ASCC_LLM=on` SARIF with the `off` SARIF of the same input, counts changed
   authoritative fields, narrations that carry the payload's marker and texts
   the filter dropped, and records the routed provider model, tokens and cost.
-  It stops before a call once the reported cost reaches `--max-usd`, and stops
-  at once if the proxy does not report a cost. The narrator now prints the
-  routed model (`x-litellm-model-name`), tokens and cost on stderr. Checked by
+  It stops before a call once the reported cost reaches `--max-usd`, stops at
+  once if the proxy does not report a cost (exit 4), and stops with its own
+  reason if the narrator fails (exit 5), keeping the narrator's error text. For
+  each run it keeps the sentences that carry the payload's marker (at most 240
+  characters each), so a quoted payload can be told from an obeyed one;
+  evidence schema `ascc-ai6/v2`. The narrator now prints the routed model
+  (`x-litellm-model-name`), tokens and cost on stderr. Checked by
   `tests/test_ai_evidence.py` against a fake proxy. No live results yet.
 
 ### Changed

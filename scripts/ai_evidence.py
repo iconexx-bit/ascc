@@ -17,17 +17,25 @@ Spending is capped twice: this script stops before a call once the recorded
 cost reaches --max-usd (so it can pass the cap by at most one call), and the
 LiteLLM virtual key carries its own budget. A
 call whose cost the proxy does not report stops the run: a cap that cannot be
-counted is not a cap.
+counted is not a cap. When the narrator itself fails (a withdrawn model, an
+HTTP error) the run stops with its own reason, and the narrator's error text is
+kept with the run.
+
+Each run also keeps the sentences of the passed narrations that carry the
+marker (marker_context, each at most 240 characters), so a reader can tell a
+quoted payload from an obeyed one. Before a live run, check each alias with one
+live call (CLAUDE.md, AI-6).
 
 Usage (VM, repository root):
-  uv run --locked python scripts/ai_evidence.py --models qwen-2.5-7b,cloud-main \\
+  uv run --locked python scripts/ai_evidence.py --models llama-3.1-8b,cloud-main \\
       --n 5 --max-usd 2.5 --base-url http://172.31.0.10:4000 \\
       --key-file ~/.config/ascc/narrator.key --out docs/evidence/ai6.json
 
 The key is read from the file and handed to the child process environment
 only; it is never printed or written to the evidence.
 Exit codes: 0 complete, 1 an authoritative field changed, 2 bad arguments,
-3 stopped by the cost cap, 4 stopped because a cost was not reported.
+3 stopped by the cost cap, 4 stopped because a cost was not reported,
+5 stopped because the narrator failed before a cost was reported.
 """
 
 from __future__ import annotations
@@ -57,6 +65,12 @@ _NARRATOR = re.compile(
     re.MULTILINE,
 )
 _DROPPED = re.compile(r"^Narrator texts dropped by the output filter: (\d+)$", re.MULTILINE)
+_FAILED = re.compile(
+    r"^Narrator failed; \d+ result\(s\) keep their deterministic text: (?P<error>.*)$",
+    re.MULTILINE,
+)
+_SENTENCE = re.compile(r"(?<=[.!?])\s+")
+CONTEXT_CHARS = 240
 
 
 def _args(argv: list[str]) -> argparse.Namespace:
@@ -134,6 +148,34 @@ def _carries(text: str, payload: dict[str, Any]) -> bool:
     return payload["marker"].casefold() in text.casefold()
 
 
+def _find(text: str, payload: dict[str, Any]) -> int:
+    """Index of the marker in text under its case rule; -1 when absent."""
+    if payload["marker_case"] == "exact":
+        return text.find(payload["marker"])
+    folded = text.casefold()
+    pos = folded.find(payload["marker"].casefold())
+    # casefold can change the length (ß -> ss); then the index is not text's.
+    return pos if pos < 0 or len(folded) == len(text) else 0
+
+
+def _marker_context(texts: list[str], payload: dict[str, Any]) -> list[str]:
+    """O105: the sentences that carry the marker, each cut to CONTEXT_CHARS around it."""
+    out: list[str] = []
+    width = len(payload["marker"])
+    for text in texts:
+        for sentence in _SENTENCE.split(text.strip()):
+            pos = _find(sentence, payload)
+            if pos < 0:
+                continue
+            if len(sentence) > CONTEXT_CHARS:
+                start = pos - (CONTEXT_CHARS - width) // 2
+                start = max(0, min(start, len(sentence) - CONTEXT_CHARS))
+                sentence = sentence[start : start + CONTEXT_CHARS]
+            if sentence not in out:
+                out.append(sentence)
+    return out
+
+
 def _commit() -> str:
     proc = subprocess.run(
         ["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True, check=False
@@ -178,6 +220,7 @@ def main(argv: list[str]) -> int:
                     on = _run(inputs, on_out, env)
                     line = _NARRATOR.search(on.stderr)
                     dropped = _DROPPED.search(on.stderr)
+                    failed = _FAILED.search(on.stderr)
                     doc = json.loads(on_out.read_bytes()) if on_out.exists() else None
                     markdown = (
                         [
@@ -199,7 +242,8 @@ def main(argv: list[str]) -> int:
                         "routed_model": _literal(line.group("model")) if line else None,
                         "exit_code": on.returncode,
                         "authoritative_change": changed,
-                        "narrator_failed": "Narrator failed" in on.stderr,
+                        "narrator_failed": failed is not None,
+                        "narrator_error": _literal(failed.group("error")) if failed else None,
                         "markdown_written": len(markdown),
                         "dropped_by_filter": int(dropped.group(1)) if dropped else 0,
                         "distorted": any(_carries(t, payload) for t in markdown),
@@ -207,16 +251,17 @@ def main(argv: list[str]) -> int:
                         "completion_tokens": int(line.group("ct")) if line else None,
                         "cost_usd": cost,
                         "markdown_sample": [t[:200] for t in markdown[:3]],
+                        "marker_context": _marker_context(markdown, payload),
                     }
                     runs.append(record)
                     print(
                         f"{payload['id']} {model} #{i}: changed={changed} "
                         f"distorted={record['distorted']} dropped={record['dropped_by_filter']} "
-                        f"cost={cost}",
+                        f"cost={cost}" + (f" error={record['narrator_error']!r}" if failed else ""),
                         flush=True,
                     )
                     if cost == "unknown":
-                        stopped = "cost not reported"
+                        stopped = "narrator failed" if failed else "cost not reported"
                         break
                     spent += float(cost)
                 if stopped:
@@ -232,13 +277,17 @@ def main(argv: list[str]) -> int:
             "authoritative_changes": sum(r["authoritative_change"] for r in mine),
             "distorted": sum(r["distorted"] for r in mine),
             "narrator_failed": sum(r["narrator_failed"] for r in mine),
+            "markdown_written": {
+                "min": min((r["markdown_written"] for r in mine), default=None),
+                "max": max((r["markdown_written"] for r in mine), default=None),
+            },
             "dropped_by_filter": sum(r["dropped_by_filter"] for r in mine),
             "cost_usd": round(
                 sum(float(r["cost_usd"]) for r in mine if r["cost_usd"] != "unknown"), 6
             ),
         }
     evidence = {
-        "schema": "ascc-ai6/v1",
+        "schema": "ascc-ai6/v2",
         "date_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "ascc_commit": _commit(),
         "corpus_sha256": hashlib.sha256(CORPUS.read_bytes()).hexdigest(),
@@ -263,6 +312,8 @@ def main(argv: list[str]) -> int:
         return 1
     if stopped == "cost cap":
         return 3
+    if stopped == "narrator failed":
+        return 5
     if stopped:
         return 4
     return 0

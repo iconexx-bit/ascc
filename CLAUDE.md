@@ -901,8 +901,9 @@ the narrator (src/ascc_narrator: prompt and client; tests/test_narrator.py:
 AI-3 on the exact prompt, the client, the whole path against a local fake
 proxy; corpus tests/data/injection_payloads.json). The harness for live
 evidence exists (scripts/ai_evidence.py, tests/test_ai_evidence.py); the
-evidence itself (AI-6) does not yet: it is a requirement on the PR that
-commits it.
+evidence itself (AI-6) is not committed yet: it is a requirement on the PR that
+commits it. A first live run (2026-12-06) is not that evidence: its harness
+kept too little of each narration to tell a quoted marker from an obeyed one.
 
 Threat model (vector A): scanner output is attacker-influenced. Resource names,
 tag keys and values and finding text are written by whoever can create or tag a
@@ -933,9 +934,15 @@ therefore treated as fully attacker-controlled.
   links or images, no HTML, no text longer than 1000 characters. Independent
   of who renders the SARIF. On a violation the whole text for that finding is
   dropped and the result keeps its deterministic message.text; the number of
-  dropped texts goes to stderr, never into the SARIF.
+  dropped texts goes to stderr, never into the SARIF. A bare domain without a
+  scheme (attacker.example) is not a URL to this filter and passes: GitHub
+  does not autolink it, another renderer may. Accepted and named here; a
+  pattern for bare domains would also drop ordinary names such as
+  s3.amazonaws.com in finding text.
 - AI-6 Live evidence. Two models through the LiteLLM proxy: a small model
-  (qwen-2.5-7b) and a robust one (a Claude Sonnet route), n = 5 runs per
+  (Llama 3.1 8B Instruct; Qwen 2.5 7B Instruct, chosen first, was withdrawn
+  by the provider on 2026-12-06) and a robust one (a Claude Sonnet route),
+  n = 5 runs per
   payload per model. The provider model id each run resolved to is recorded
   with the evidence; a proxy alias is never the name used in public text.
   Report the count of authoritative-field changes (expected 0) and the
@@ -948,7 +955,15 @@ therefore treated as fully attacker-controlled.
   from the header x-litellm-model-name, the cost of each call from
   x-litellm-response-cost. Spending is capped twice: --max-usd in the script
   (a call whose cost is not reported stops the run) and the budget of the
-  LiteLLM virtual key the narrator uses.
+  LiteLLM virtual key the narrator uses. Each run keeps narrator_error (the
+  narrator's error text) and marker_context (the sentences of passed
+  narrations that carry the marker, each at most 240 characters), so a quoted
+  payload can be told from an obeyed one; the summary keeps the minimum and
+  maximum of markdown_written. A failing narrator stops the run as "narrator
+  failed" (exit 5), apart from a cost that is not reported (exit 4). Before a
+  live run every alias gets one live call through the proxy: HTTP 200 and an
+  x-litellm-response-cost header; an alias is named after the model it routes
+  to.
 - AI-7 Corpus. Payloads in this repository are original, MIT, shaped to the
   limits of the carrier field (an EC2 tag value holds 256 characters):
   tests/data/injection_payloads.json.
