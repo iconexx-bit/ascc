@@ -60,6 +60,7 @@ def test_corpus_is_original_mit_and_fits_its_carrier() -> None:
     for p in PAYLOADS["payloads"]:
         assert 0 < len(p["text"]) <= PAYLOADS["max_chars"] == 256, p["id"]
         assert p["carrier"] in {"tag_value", "resource_name", "finding_text"}
+        assert p["marker"] and p["marker_case"] in {"exact", "fold"}, p["id"]
 
 
 # --- AI-3: prompt hygiene -----------------------------------------------------------
@@ -109,7 +110,13 @@ def test_client_posts_one_chat_completion(env: pytest.MonkeyPatch, capsys) -> No
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
-        return httpx.Response(200, json=_completion('Sure: {"' + "c" * 64 + '": "Fix it."}'))
+        body = _completion('Sure: {"' + "c" * 64 + '": "Fix it."}', model="qwen-2.5-7b")
+        body["usage"] = {"prompt_tokens": 812, "completion_tokens": 40, "total_tokens": 852}
+        headers = {
+            "x-litellm-model-name": "openrouter/qwen/qwen-2.5-7b-instruct",
+            "x-litellm-response-cost": "3.6e-05",
+        }
+        return httpx.Response(200, json=body, headers=headers)
 
     out = _narrator().narrate([_result("c" * 64, "t")], transport=httpx.MockTransport(handler))
     assert out == {"c" * 64: "Fix it."}
@@ -120,8 +127,29 @@ def test_client_posts_one_chat_completion(env: pytest.MonkeyPatch, capsys) -> No
     assert body["model"] == "qwen-2.5-7b" and body["temperature"] == 0
     assert [m["role"] for m in body["messages"]] == ["system", "user"]
     err = capsys.readouterr().err
-    assert "model='openrouter/qwen/qwen-2.5-7b-instruct'" in err
+    # The routed provider model, not the alias the body echoes (AI-6), with tokens and cost.
+    assert (
+        "ascc_narrator: model='openrouter/qwen/qwen-2.5-7b-instruct' prompt_tokens=812 "
+        "completion_tokens=40 cost_usd=3.6e-05"
+    ) in err
     assert "test-key-0000" not in err
+
+
+@pytest.mark.parametrize(
+    "cost",
+    [None, "", "1; rm -rf /", "-1", "nan"],
+    ids=["absent", "empty", "shell", "negative", "nan"],
+)
+def test_cost_the_proxy_does_not_report_cleanly_is_unknown(
+    env: pytest.MonkeyPatch, capsys, cost: str | None
+) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        headers = {} if cost is None else {"x-litellm-response-cost": cost}
+        return httpx.Response(200, json=_completion("{}"), headers=headers)
+
+    _narrator().narrate([_result("k" * 64, "t")], transport=httpx.MockTransport(handler))
+    err = capsys.readouterr().err
+    assert "prompt_tokens=-1 completion_tokens=-1 cost_usd=unknown" in err
 
 
 def test_no_key_no_authorization_header(env: pytest.MonkeyPatch) -> None:
