@@ -78,6 +78,25 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+def _check_ai_switch() -> None:
+    """AI-2 (CLAUDE.md, "AI layer (A3-AI)"): `ASCC_LLM` unset or `off` is off;
+    `on` asks for the AI layer, which this build does not have yet; any other
+    value is a configuration error. Read before any input file: exit 2
+    (USAGE), nothing written. repr() keeps control characters inert."""
+    raw = os.environ.get("ASCC_LLM")
+    if raw is None or raw == "off":
+        return
+    if raw == "on":
+        typer.echo(
+            "ASCC_LLM=on: the AI layer is not available in this build; unset ASCC_LLM "
+            "or set it to off",
+            err=True,
+        )
+    else:
+        typer.echo(f"ASCC_LLM must be 'on' or 'off', got {raw[:40]!r}", err=True)
+    raise typer.Exit(code=ExitCode.USAGE)
+
+
 app = typer.Typer(name="ascc", help="AI Security Command Center")
 
 
@@ -117,6 +136,7 @@ def correlate(
         help="Path to a fact store; persists observed_together bridge facts.",
     ),
 ) -> None:
+    _check_ai_switch()
     console = _make_console()
     scan_runs: list[ScanRun] = []
     skipped: list[tuple[str, str]] = []

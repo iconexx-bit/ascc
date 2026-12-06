@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+### Changed
+
+- `ascc correlate` reads `ASCC_LLM`, the AI-layer switch of the contract in
+  `CLAUDE.md` (AI-2), before any input file. Unset or `off` changes nothing:
+  the SARIF is the same, byte for byte. `on` exits 2 because this build has no
+  AI layer yet; any other value, the empty string included, exits 2. Nothing is
+  written in either case. Checked by `tests/test_ascc_llm_switch.py`.
+
 ## [0.4.0] — 2026-12-06
 
 ASCC reads current scanner output. On sanitised real output of Prowler

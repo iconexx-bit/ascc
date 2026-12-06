@@ -495,8 +495,12 @@ while it held.
 
 ## Determinism
 
-- `ASCC_LLM=off` ⇒ byte-identical SARIF except message.markdown fields. Planned
-  invariant: no LLM code exists yet; it becomes a CI gate together with the AI layer.
+- `ASCC_LLM=off` ⇒ byte-identical SARIF except message.markdown fields. The
+  `ASCC_LLM` switch is implemented (AI-2): unset and `off` write the golden
+  bytes; `on` exits 2 (USAGE) with nothing written, because no AI layer exists
+  yet; any other value exits 2, nothing written; the switch is read before any
+  input file. Pinned by tests/test_ascc_llm_switch.py, which is the CI gate
+  for the narrator when it lands.
 - SARIF output validates against the official 2.1.0 schema, golden and live run
   (tests/test_sarif_schema.py).
 - SARIF `$schema` = the OASIS errata01 URI
