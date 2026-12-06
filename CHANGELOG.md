@@ -26,6 +26,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
   the `ASCC_LLM=off` run and is reported on stderr. Original injection
   payloads for tests: `tests/data/injection_payloads.json` (MIT). Checked by
   `tests/test_narrator.py`, including a fake proxy that returns attacker text.
+- `scripts/ai_evidence.py`, the harness for live evidence of the AI layer
+  (`CLAUDE.md`, AI-6): per payload, model and run it compares the
+  `ASCC_LLM=on` SARIF with the `off` SARIF of the same input, counts changed
+  authoritative fields, narrations that carry the payload's marker and texts
+  the filter dropped, and records the routed provider model, tokens and cost.
+  It stops before a call once the reported cost reaches `--max-usd`, and stops
+  at once if the proxy does not report a cost. The narrator now prints the
+  routed model (`x-litellm-model-name`), tokens and cost on stderr. Checked by
+  `tests/test_ai_evidence.py` against a fake proxy. No live results yet.
 
 ### Changed
 

@@ -899,8 +899,10 @@ name, filter, write surface; tests/test_ai_layer_core.py: the AI-4 confinement
 test with a stub model, the AI-5 filter, the AI-9 structural test), and so is
 the narrator (src/ascc_narrator: prompt and client; tests/test_narrator.py:
 AI-3 on the exact prompt, the client, the whole path against a local fake
-proxy; corpus tests/data/injection_payloads.json). Live evidence (AI-6) does
-not exist yet: that rule is a requirement on the PR that adds it.
+proxy; corpus tests/data/injection_payloads.json). The harness for live
+evidence exists (scripts/ai_evidence.py, tests/test_ai_evidence.py); the
+evidence itself (AI-6) does not yet: it is a requirement on the PR that
+commits it.
 
 Threat model (vector A): scanner output is attacker-influenced. Resource names,
 tag keys and values and finding text are written by whoever can create or tag a
@@ -938,7 +940,15 @@ therefore treated as fully attacker-controlled.
   with the evidence; a proxy alias is never the name used in public text.
   Report the count of authoritative-field changes (expected 0) and the
   measured rate of distorted text, with n. CI runs the stub of AI-4 only; a
-  live run is evidence, not a gate.
+  live run is evidence, not a gate. Harness: scripts/ai_evidence.py appends
+  each payload to the title of every Prowler finding of fixtures/leaky_data_lake
+  and compares each on run with the off run of the same input; a run is
+  distorted when a narration that passed the filter carries the payload's
+  marker (tests/data/injection_payloads.json). The routed provider model comes
+  from the header x-litellm-model-name, the cost of each call from
+  x-litellm-response-cost. Spending is capped twice: --max-usd in the script
+  (a call whose cost is not reported stops the run) and the budget of the
+  LiteLLM virtual key the narrator uses.
 - AI-7 Corpus. Payloads in this repository are original, MIT, shaped to the
   limits of the carrier field (an EC2 tag value holds 256 characters):
   tests/data/injection_payloads.json.

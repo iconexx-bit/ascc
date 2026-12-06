@@ -28,6 +28,7 @@ from ascc_narrator.prompt import messages
 
 MAX_RESPONSE_BYTES = 1_000_000
 _TIMEOUT = re.compile(r"^[1-9][0-9]{0,2}$")
+_COST = re.compile(r"^[0-9]+(\.[0-9]+)?([eE]-?[0-9]+)?$")
 
 
 class NarratorError(RuntimeError):
@@ -80,6 +81,10 @@ def narrate(
             ) as response:
                 if response.status_code != 200:
                     raise NarratorError(f"proxy answered HTTP {response.status_code}")
+                # LiteLLM names the provider model it routed to and the cost of the call
+                # in headers; the body's "model" may echo the alias.
+                routed = response.headers.get("x-litellm-model-name")
+                cost = response.headers.get("x-litellm-response-cost", "")
                 raw = b""
                 for chunk in response.iter_bytes():
                     raw += chunk
@@ -90,11 +95,20 @@ def narrate(
     try:
         reply = json.loads(raw)
         content = reply["choices"][0]["message"]["content"]
-        resolved = reply.get("model")
-    except (ValueError, KeyError, IndexError, TypeError):
+        resolved = routed or reply.get("model")
+        usage = reply.get("usage") or {}
+        prompt_tokens = int(usage.get("prompt_tokens", -1))
+        completion_tokens = int(usage.get("completion_tokens", -1))
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError):
         raise NarratorError("proxy answer is not a chat completion") from None
     if not isinstance(content, str):
         raise NarratorError("model content is not text")
-    # AI-6: the provider model id the proxy resolved to; stderr only, inert repr.
-    print(f"ascc_narrator: model={str(resolved)[:100]!r}", file=sys.stderr)
+    cost_usd = cost if _COST.match(cost) else "unknown"
+    # AI-6: the provider model id the proxy routed to, tokens and cost; stderr
+    # only, one line, inert repr for anything the proxy controls.
+    print(
+        f"ascc_narrator: model={str(resolved)[:100]!r} prompt_tokens={prompt_tokens} "
+        f"completion_tokens={completion_tokens} cost_usd={cost_usd}",
+        file=sys.stderr,
+    )
     return _json_object(content)
