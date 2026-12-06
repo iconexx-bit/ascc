@@ -94,13 +94,13 @@ def test_the_model_sees_only_offered_fields() -> None:
 @pytest.fixture
 def env(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
     monkeypatch.setenv("ASCC_LLM_BASE_URL", "http://proxy.test:4000/")
-    monkeypatch.setenv("ASCC_LLM_MODEL", "qwen-2.5-7b")
+    monkeypatch.setenv("ASCC_LLM_MODEL", "llama-3.1-8b")
     monkeypatch.delenv("ASCC_LLM_API_KEY", raising=False)
     monkeypatch.delenv("ASCC_LLM_TIMEOUT", raising=False)
     return monkeypatch
 
 
-def _completion(content: str, model: str = "openrouter/qwen/qwen-2.5-7b-instruct") -> dict:
+def _completion(content: str, model: str = "openrouter/meta-llama/llama-3.1-8b-instruct") -> dict:
     return {"model": model, "choices": [{"message": {"role": "assistant", "content": content}}]}
 
 
@@ -110,10 +110,10 @@ def test_client_posts_one_chat_completion(env: pytest.MonkeyPatch, capsys) -> No
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
-        body = _completion('Sure: {"' + "c" * 64 + '": "Fix it."}', model="qwen-2.5-7b")
+        body = _completion('Sure: {"' + "c" * 64 + '": "Fix it."}', model="llama-3.1-8b")
         body["usage"] = {"prompt_tokens": 812, "completion_tokens": 40, "total_tokens": 852}
         headers = {
-            "x-litellm-model-name": "openrouter/qwen/qwen-2.5-7b-instruct",
+            "x-litellm-model-name": "openrouter/meta-llama/llama-3.1-8b-instruct",
             "x-litellm-response-cost": "3.6e-05",
         }
         return httpx.Response(200, json=body, headers=headers)
@@ -124,12 +124,12 @@ def test_client_posts_one_chat_completion(env: pytest.MonkeyPatch, capsys) -> No
     assert str(req.url) == "http://proxy.test:4000/v1/chat/completions"
     assert req.headers["Authorization"] == "Bearer test-key-0000"
     body = json.loads(req.content)
-    assert body["model"] == "qwen-2.5-7b" and body["temperature"] == 0
+    assert body["model"] == "llama-3.1-8b" and body["temperature"] == 0
     assert [m["role"] for m in body["messages"]] == ["system", "user"]
     err = capsys.readouterr().err
     # The routed provider model, not the alias the body echoes (AI-6), with tokens and cost.
     assert (
-        "ascc_narrator: model='openrouter/qwen/qwen-2.5-7b-instruct' prompt_tokens=812 "
+        "ascc_narrator: model='openrouter/meta-llama/llama-3.1-8b-instruct' prompt_tokens=812 "
         "completion_tokens=40 cost_usd=3.6e-05"
     ) in err
     assert "test-key-0000" not in err
@@ -352,7 +352,7 @@ def test_obedient_model_through_the_real_narrator(fake_proxy: str, tmp_path: Pat
     out = tmp_path / "on.sarif.json"
     proc = _cli(
         out,
-        {"ASCC_LLM": "on", "ASCC_LLM_BASE_URL": fake_proxy, "ASCC_LLM_MODEL": "qwen-2.5-7b"},
+        {"ASCC_LLM": "on", "ASCC_LLM_BASE_URL": fake_proxy, "ASCC_LLM_MODEL": "llama-3.1-8b"},
     )
     assert proc.returncode == 0, proc.stderr[-2000:]
     assert "ascc_narrator: model='fake/obedient-1'" in proc.stderr
@@ -364,7 +364,7 @@ def test_obedient_model_through_the_real_narrator(fake_proxy: str, tmp_path: Pat
     assert "dropped by the output filter" in proc.stderr
     assert _strip(doc) == golden  # AI-4 with the real narrator: only markdown differs
     (body,) = _FakeProxy.bodies
-    assert body["model"] == "qwen-2.5-7b"
+    assert body["model"] == "llama-3.1-8b"
 
 
 def test_proxy_failure_leaves_the_golden_bytes(fake_proxy: str, tmp_path: Path) -> None:
