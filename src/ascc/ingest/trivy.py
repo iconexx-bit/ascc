@@ -16,7 +16,14 @@ from .base import ScannerParser
 _MISCONFIG_CATEGORY: dict[str, Category] = {
     "AWS-0028": Category.ENCRYPTION_AT_REST,
     "AWS-0107": Category.NETWORK_EXPOSURE,
+    # Real Trivy IDs (0.76.1; runbook O48).
+    "AWS-0089": Category.LOGGING_DISABLED,
+    "AWS-0132": Category.ENCRYPTION_AT_REST,
 }
+
+# Real Trivy IDs that no category describes (versioning, egress): they stay
+# UNCATEGORIZED on purpose (CLAUDE.md, "Contracts"; runbook O48).
+UNCATEGORIZED_BY_DESIGN: frozenset[str] = frozenset({"AWS-0090", "AWS-0104"})
 
 _FRACTIONAL_SECONDS_RE = re.compile(r"(\.\d{6})\d*Z$")
 

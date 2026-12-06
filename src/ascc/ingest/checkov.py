@@ -14,7 +14,31 @@ _CHECK_CATEGORY: dict[str, Category] = {
     "CKV_AWS_19": Category.ENCRYPTION_AT_REST,
     "CKV_AWS_18": Category.LOGGING_DISABLED,
     "CKV_AWS_40": Category.EXCESSIVE_PRIVILEGE,
+    # Real open-source Checkov IDs (3.3.30; runbook O48). Every ID of
+    # fixtures/leaky_data_lake_real is here or in UNCATEGORIZED_BY_DESIGN.
+    "CKV_AWS_24": Category.NETWORK_EXPOSURE,
+    "CKV_AWS_88": Category.NETWORK_EXPOSURE,
+    "CKV2_AWS_6": Category.PUBLIC_ACCESS,
+    "CKV_AWS_54": Category.PUBLIC_ACCESS,
+    "CKV_AWS_56": Category.PUBLIC_ACCESS,
+    "CKV_AWS_145": Category.ENCRYPTION_AT_REST,
+    "CKV2_AWS_40": Category.EXCESSIVE_PRIVILEGE,
+    "CKV_AWS_286": Category.EXCESSIVE_PRIVILEGE,
+    "CKV_AWS_287": Category.EXCESSIVE_PRIVILEGE,
+    "CKV_AWS_288": Category.EXCESSIVE_PRIVILEGE,
+    "CKV_AWS_289": Category.EXCESSIVE_PRIVILEGE,
+    "CKV_AWS_290": Category.EXCESSIVE_PRIVILEGE,
+    "CKV_AWS_355": Category.EXCESSIVE_PRIVILEGE,
+    "CKV_AWS_62": Category.EXCESSIVE_PRIVILEGE,
+    "CKV_AWS_63": Category.EXCESSIVE_PRIVILEGE,
 }
+
+# Real Checkov IDs that no category describes (lifecycle, event
+# notifications, monitoring, EBS optimisation, replication, versioning): they
+# stay UNCATEGORIZED on purpose (CLAUDE.md, "Contracts"; runbook O48).
+UNCATEGORIZED_BY_DESIGN: frozenset[str] = frozenset(
+    {"CKV2_AWS_61", "CKV2_AWS_62", "CKV_AWS_126", "CKV_AWS_135", "CKV_AWS_144", "CKV_AWS_21"}
+)
 
 
 class CheckovParser(ScannerParser):

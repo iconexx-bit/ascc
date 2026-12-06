@@ -25,11 +25,61 @@ _EVENT_CATEGORY: dict[str, Category] = {
     "iam_inline_policy_no_administrative_privileges": Category.EXCESSIVE_PRIVILEGE,
     "ec2_securitygroup_allow_ingress_from_internet_to_port_22": Category.NETWORK_EXPOSURE,
     "ec2_instance_public_ip": Category.NETWORK_EXPOSURE,
-    # Current Prowler IDs of the same entries (real output, 5.46); the full
-    # table of real IDs is O48.
+    # Current Prowler IDs (real output, 5.46; runbook O48). Every ID of
+    # fixtures/leaky_data_lake_real is here or in UNCATEGORIZED_BY_DESIGN.
     "ec2_securitygroup_allow_ingress_from_internet_to_tcp_port_22": Category.NETWORK_EXPOSURE,
     "ec2_instance_port_ssh_exposed_to_internet": Category.NETWORK_EXPOSURE,
+    "ec2_securitygroup_allow_ingress_from_internet_to_any_port": Category.NETWORK_EXPOSURE,
+    "ec2_networkacl_allow_ingress_any_port": Category.NETWORK_EXPOSURE,
+    "ec2_networkacl_allow_ingress_tcp_port_22": Category.NETWORK_EXPOSURE,
+    "ec2_networkacl_allow_ingress_tcp_port_3389": Category.NETWORK_EXPOSURE,
+    "ec2_instance_internet_facing_with_instance_profile": Category.NETWORK_EXPOSURE,
+    "s3_account_level_public_access_blocks": Category.PUBLIC_ACCESS,
+    "ec2_ebs_snapshot_account_block_public_access": Category.PUBLIC_ACCESS,
+    "ec2_ebs_default_encryption": Category.ENCRYPTION_AT_REST,
+    "s3_bucket_kms_encryption": Category.ENCRYPTION_AT_REST,
+    "iam_aws_attached_policy_no_administrative_privileges": Category.EXCESSIVE_PRIVILEGE,
+    "iam_inline_policy_allows_privilege_escalation": Category.EXCESSIVE_PRIVILEGE,
+    "iam_inline_policy_no_full_access_to_cloudtrail": Category.EXCESSIVE_PRIVILEGE,
+    "iam_inline_policy_no_full_access_to_kms": Category.EXCESSIVE_PRIVILEGE,
+    "iam_inline_policy_no_wildcard_marketplace_subscribe": Category.EXCESSIVE_PRIVILEGE,
 }
+
+# Real Prowler IDs that no category describes: they stay UNCATEGORIZED on
+# purpose (CLAUDE.md, "Contracts"; runbook O48). tests/test_category_coverage.py
+# stops on a real ID that is neither here nor in _EVENT_CATEGORY.
+UNCATEGORIZED_BY_DESIGN: frozenset[str] = frozenset(
+    {
+        # Backups, snapshots, versioning, replication, lifecycle, Object Lock.
+        "ec2_ebs_volume_protected_by_backup_plan",
+        "ec2_ebs_volume_snapshots_exists",
+        "s3_bucket_cross_region_replication",
+        "s3_bucket_lifecycle_enabled",
+        "s3_bucket_no_mfa_delete",
+        "s3_bucket_object_lock",
+        "s3_bucket_object_versioning",
+        "s3_bucket_event_notifications_enabled",
+        # Account password policy and root credentials.
+        "iam_password_policy_expires_passwords_within_90_days_or_less",
+        "iam_password_policy_lowercase",
+        "iam_password_policy_minimum_length_14",
+        "iam_password_policy_number",
+        "iam_password_policy_reuse_24",
+        "iam_password_policy_symbol",
+        "iam_password_policy_uppercase",
+        "iam_root_credentials_management_enabled",
+        # Roles that should exist, unused access, confused deputy.
+        "iam_securityaudit_role_created",
+        "iam_support_role_created",
+        "iam_role_access_not_stale_to_bedrock",
+        "iam_role_cross_service_confused_deputy_prevention",
+        # Instance metadata, monitoring, default security group, transport.
+        "ec2_instance_account_imdsv2_enabled",
+        "ec2_instance_detailed_monitoring_enabled",
+        "ec2_securitygroup_default_restrict_traffic",
+        "s3_bucket_secure_transport_policy",
+    }
+)
 
 _PROWLER_TYPE_TO_TF_TYPE: dict[str, str] = {
     "AwsS3Bucket": "aws_s3_bucket",
