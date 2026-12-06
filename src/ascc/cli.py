@@ -16,6 +16,13 @@ from ascc.correlate.run import effective_confidence
 from ascc.export.sarif import graph_properties, to_sarif
 from ascc.ingest.clab import ClabFormatError
 from ascc.ingest.registry import parser_for
+from ascc.narration import (
+    Narrate,
+    NarrationReport,
+    NarratorUnavailable,
+    load_narrator,
+    narrate_sarif,
+)
 from ascc.schema.models import BridgeFact, ScanRun
 from ascc.store import Fact, JsonlFactRepository, StoreFormatError
 
@@ -78,23 +85,37 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def _check_ai_switch() -> None:
-    """AI-2 (CLAUDE.md, "AI layer (A3-AI)"): `ASCC_LLM` unset or `off` is off;
-    `on` asks for the AI layer, which this build does not have yet; any other
+def _check_ai_switch() -> Narrate | None:
+    """AI-2 (CLAUDE.md, "AI layer (A3-AI)"): `ASCC_LLM` unset or `off` is off
+    and the narrator is never imported; `on` loads the narrator; any other
     value is a configuration error. Read before any input file: exit 2
     (USAGE), nothing written. repr() keeps control characters inert."""
     raw = os.environ.get("ASCC_LLM")
     if raw is None or raw == "off":
-        return
+        return None
     if raw == "on":
-        typer.echo(
-            "ASCC_LLM=on: the AI layer is not available in this build; unset ASCC_LLM "
-            "or set it to off",
-            err=True,
-        )
+        try:
+            return load_narrator()
+        except NarratorUnavailable as exc:
+            typer.echo(
+                f"ASCC_LLM=on: the narrator (ascc_narrator) could not be loaded: "
+                f"{str(exc)[:200]!r}; unset ASCC_LLM or set it to off",
+                err=True,
+            )
     else:
         typer.echo(f"ASCC_LLM must be 'on' or 'off', got {raw[:40]!r}", err=True)
     raise typer.Exit(code=ExitCode.USAGE)
+
+
+def _report_narration(report: NarrationReport) -> None:
+    """AI-5, AI-9: what the narrator could not change goes to stderr, never into the SARIF."""
+    if report.failed:
+        typer.echo(
+            f"Narrator failed; {report.offered} result(s) keep their deterministic text",
+            err=True,
+        )
+    if report.dropped:
+        typer.echo(f"Narrator texts dropped by the output filter: {report.dropped}", err=True)
 
 
 app = typer.Typer(name="ascc", help="AI Security Command Center")
@@ -136,7 +157,7 @@ def correlate(
         help="Path to a fact store; persists observed_together bridge facts.",
     ),
 ) -> None:
-    _check_ai_switch()
+    narrate = _check_ai_switch()
     console = _make_console()
     scan_runs: list[ScanRun] = []
     skipped: list[tuple[str, str]] = []
@@ -244,6 +265,8 @@ def correlate(
 
     if output is not None:
         doc = to_sarif(correlation_run)
+        if narrate is not None:
+            _report_narration(narrate_sarif(doc, narrate))
         tmp_name: str | None = None
         try:
             with tempfile.NamedTemporaryFile(

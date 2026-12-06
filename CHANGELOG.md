@@ -5,13 +5,27 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+### Added
+
+- AI layer, core side (`src/ascc/narration.py`; contract in `CLAUDE.md`,
+  "AI layer (A3-AI)"). With `ASCC_LLM=on`, `ascc correlate` loads the
+  narrator package `ascc_narrator` by name before any input file and exits 2
+  if it cannot be loaded. The narrator is offered copies of the results on
+  attack-chain nodes and returns text keyed by fingerprint; core keeps only
+  text without URLs, links, images or HTML and at most 1000 characters, and
+  writes it to `results[].message.markdown` only. With a stub that returns
+  attacker-chosen text, everything else in the SARIF stays byte-identical to
+  the `ASCC_LLM=off` run, exit code included (`tests/test_ai_layer_core.py`).
+  The narrator itself is not part of this change.
+
 ### Changed
 
 - `ascc correlate` reads `ASCC_LLM`, the AI-layer switch of the contract in
   `CLAUDE.md` (AI-2), before any input file. Unset or `off` changes nothing:
-  the SARIF is the same, byte for byte. `on` exits 2 because this build has no
-  AI layer yet; any other value, the empty string included, exits 2. Nothing is
-  written in either case. Checked by `tests/test_ascc_llm_switch.py`.
+  the SARIF is the same, byte for byte, and the narrator is never imported.
+  `on` exits 2 when the narrator cannot be loaded; any other value, the empty
+  string included, exits 2. Nothing is written in either case. Checked by
+  `tests/test_ascc_llm_switch.py`.
 
 ## [0.4.0] — 2026-12-06
 
