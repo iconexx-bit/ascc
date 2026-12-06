@@ -1,9 +1,9 @@
 """The AI-layer switch exists before any LLM code (CLAUDE.md, "AI layer", AI-2).
 
 `ASCC_LLM` unset means off, the same as `ASCC_LLM=off`, and the SARIF is the
-golden baseline byte for byte. `ASCC_LLM=on` asks for the AI layer, which this
-build does not have yet: exit 2 (USAGE), nothing written (operator decision
-2026-12-06, S-A: switching on what does not exist is refused, not ignored). Any
+golden baseline byte for byte. `ASCC_LLM=on` loads the narrator; when it cannot
+be loaded: exit 2 (USAGE), nothing written (operator decisions 2026-12-06, S-A
+and D5: switching on what is not there is refused, not ignored). Any
 other value, the empty string and other spellings included, is a configuration
 error: exit 2, nothing written. The switch is read before any input file, so a
 bad value never costs a run. This file is the CI gate that the contract asks
@@ -29,8 +29,12 @@ GOLDEN = {
 }
 
 
-def _run(inputs: Path, out: Path, llm: str | None) -> subprocess.CompletedProcess[str]:
-    env = {k: v for k, v in os.environ.items() if k != "ASCC_LLM"}
+def _run(
+    inputs: Path, out: Path, llm: str | None, pythonpath: Path | None = None
+) -> subprocess.CompletedProcess[str]:
+    env = {k: v for k, v in os.environ.items() if k not in ("ASCC_LLM", "PYTHONPATH")}
+    if pythonpath is not None:
+        env["PYTHONPATH"] = str(pythonpath)
     if llm is not None:
         env["ASCC_LLM"] = llm
     return subprocess.run(
@@ -55,11 +59,15 @@ def test_off_and_unset_write_the_golden_bytes(
     assert out.read_bytes() == GOLDEN[fixture].read_bytes()
 
 
-def test_on_is_refused_until_the_ai_layer_exists(tmp_path: Path) -> None:
+def test_on_is_refused_when_the_narrator_cannot_be_loaded(tmp_path: Path) -> None:
+    # A narrator whose dependency is missing: the shape of an install without the extra.
+    pkg = tmp_path / "path" / "ascc_narrator"
+    pkg.mkdir(parents=True)
+    (pkg / "__init__.py").write_text("raise ImportError('No module named httpx')\n")
     out = tmp_path / "out.sarif.json"
-    proc = _run(REPO_ROOT / "fixtures" / "leaky_data_lake", out, "on")
+    proc = _run(REPO_ROOT / "fixtures" / "leaky_data_lake", out, "on", pkg.parent)
     assert proc.returncode == 2
-    assert "AI layer is not available in this build" in proc.stderr
+    assert "the narrator (ascc_narrator) could not be loaded" in proc.stderr
     assert not out.exists()
 
 

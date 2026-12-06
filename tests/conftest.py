@@ -19,8 +19,8 @@ def _console_width(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture(autouse=True)
 def _ai_layer_off(monkeypatch: pytest.MonkeyPatch) -> None:
     """Run every test with ASCC_LLM unset, whatever the caller's shell holds:
-    the CLI refuses any value but `off` until the AI layer exists (AI-2), and
-    tests/test_ascc_llm_switch.py sets the variable itself where it matters."""
+    `on` loads the narrator and any other value but `off` is refused (AI-2);
+    the tests that need the variable set it themselves."""
     monkeypatch.delenv("ASCC_LLM", raising=False)
 
 
