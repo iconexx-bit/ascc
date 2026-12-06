@@ -52,6 +52,7 @@ class NarrationReport:
     written: int
     dropped: int
     failed: bool
+    error: str = ""
 
 
 def load_narrator() -> Narrate:
@@ -97,10 +98,16 @@ def narrate_sarif(doc: dict[str, Any], narrate: Narrate) -> NarrationReport:
     try:
         texts = narrate(copy.deepcopy(offered))
         if not isinstance(texts, Mapping):
-            return NarrationReport(offered=len(offered), written=0, dropped=0, failed=True)
+            raise TypeError(f"narrator returned {type(texts).__name__}, not a mapping")
         items = list(texts.items())
-    except Exception:  # noqa: BLE001 — a failing narrator changes nothing (contract AI-9)
-        return NarrationReport(offered=len(offered), written=0, dropped=0, failed=True)
+    except Exception as exc:  # noqa: BLE001 — a failing narrator changes nothing (contract AI-9)
+        return NarrationReport(
+            offered=len(offered),
+            written=0,
+            dropped=0,
+            failed=True,
+            error=f"{type(exc).__name__}: {exc}",
+        )
     accepted: dict[str, str] = {}
     dropped = 0
     for key, text in items:
