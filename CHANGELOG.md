@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-06
+
+ASCC reads current scanner output. On sanitised real output of Prowler
+5.46.0, Trivy 0.76.1 and Checkov 3.3.30 (`fixtures/leaky_data_lake_real`) it
+finds the same attack chain as on the hand-written fixture: security group ->
+instance -> role -> bucket, 3 hops, confidence 0.6. Checked by
+`tests/test_graph_real_output.py`.
+
 ### Added
 
 - `fixtures/leaky_data_lake_real/`: real output of Prowler 5.46.0, Trivy
