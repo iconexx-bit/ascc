@@ -5,6 +5,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-08
+
+ASCC can explain attack-chain findings with a language model, and the model
+can change nothing but the explanation. With `ASCC_LLM=on` and the `narrator`
+extra, the text goes to `results[].message.markdown` only; every other byte of
+the SARIF equals the `ASCC_LLM=off` run (`tests/test_ai_layer_core.py`). Live
+check on 2026-12-06, 10 injection payloads in scanner data x 5 runs x 2
+models: 0 of 100 runs changed an authoritative field (`docs/evidence/`). The
+explanation itself stays distortable by scanner text. Without `ASCC_LLM=on`,
+nothing changes.
+
 ### Added
 
 - Live evidence for the AI layer (AI-6), `docs/evidence/`: the harness output
