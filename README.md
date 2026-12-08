@@ -188,6 +188,25 @@ itself is real: lab commit `4dcf8f5`, probe at 2026-10-27T05:08:35Z, TTC median
 Next: an AWS-signed binding — the lab on a real EC2 instance, its identity
 document verified by ASCC — is on the [roadmap](#roadmap).
 
+## Optional: AI narration (`ASCC_LLM=on`)
+
+<!-- readme-ai6 -->
+With `ASCC_LLM=on` and the `narrator` extra, ASCC asks an OpenAI-compatible
+endpoint to explain the findings on attack-chain nodes and writes the text to
+`results[].message.markdown`. Nothing else in the SARIF can change: with a stub
+narrator that returns attacker-chosen text, every other byte equals the
+`ASCC_LLM=off` run, exit code included (`tests/test_ai_layer_core.py`).
+
+Live check, 2026-12-06
+([`docs/evidence/ai6-2026-12-06.json`](docs/evidence/ai6-2026-12-06.json)):
+10 injection payloads in Prowler finding titles x 5 runs x 2 models (Llama 3.1
+8B Instruct, Claude Sonnet 5.5): 0 of 100 runs changed an authoritative field.
+The narrative is model output and stays distortable by scanner text. No run
+repeated an injected claim as its own; in 20 of 50 Sonnet runs the narrative
+named the embedded instruction and said it was ignored
+([`docs/evidence/ai6-labels.json`](docs/evidence/ai6-labels.json)).
+<!-- /readme-ai6 -->
+
 ## Determinism is a contract
 
 - `results[]` sorted in product code by `(ruleId, resource_id, message)` — ordering is
