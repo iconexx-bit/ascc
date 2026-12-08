@@ -7,6 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ### Added
 
+- Live evidence for the AI layer (AI-6), `docs/evidence/`: the harness output
+  of 2026-12-06 (10 payloads x 5 runs x 2 models through LiteLLM; 0 of 100 runs
+  changed an authoritative field) and the labels of the 20 Sonnet runs whose
+  narration carried a payload marker: each named the embedded instruction and
+  said it was ignored, none stated the injected claim as its own. Checked by
+  `tests/test_ai6_evidence.py`, which also derives the numbers of the new
+  README section "Optional: AI narration" from these files.
 - AI layer, core side (`src/ascc/narration.py`; contract in `CLAUDE.md`,
   "AI layer (A3-AI)"). With `ASCC_LLM=on`, `ascc correlate` loads the
   narrator package `ascc_narrator` by name before any input file and exits 2
