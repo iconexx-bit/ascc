@@ -21,7 +21,6 @@
       "Read(./fixtures/**)",
       "Read(./pyproject.toml)",
       "Read(./README.md)",
-      "Read(./RUNBOOK.md)",
       "Edit(./src/**)",
       "Edit(./tests/**)"
     ],

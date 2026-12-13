@@ -5,6 +5,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+### Removed
+
+- `RUNBOOK.md`: it described an earlier prototype that is not this code (a
+  separate stdlib-only engine, correlation rules and a noise-reduction figure
+  ASCC does not have) and environment notes that contradict the `uv`
+  workflow. README no longer links it and the agent settings no longer allow
+  reading it. Public markdown may not name that prototype's components again,
+  its relative links must resolve, and the agent settings may allow only paths
+  that exist. Checked by `tests/test_public_docs.py`.
+
 ## [0.5.0] — 2026-12-08
 
 ASCC can explain attack-chain findings with a language model, and the model
