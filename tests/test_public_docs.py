@@ -7,6 +7,11 @@ fixture is synthetic (its field layout is pinned to real output by
 tests/test_fixture_layout.py), carry the same funnel line as the README demo (which tests/test_readme_demo.py pins to
 the code), and count findings per scanner as the fixture files do. SECURITY.md
 must not claim that the project has no releases.
+
+RUNBOOK.md described an earlier prototype that is not this code and was
+removed: public markdown may not name that prototype's components again, every
+relative link in public markdown resolves, and every plain path the agent
+settings (.claude/settings.json) allow to Read or Edit exists.
 """
 
 from __future__ import annotations
@@ -131,3 +136,50 @@ def test_security_policy_names_the_supported_release() -> None:
     text = _flat((REPO_ROOT / ".github" / "SECURITY.md").read_text(encoding="utf-8"))
     assert "only the latest release is supported" in text
     assert "does not use release versioning" not in text
+
+
+# Components of the earlier prototype that RUNBOOK.md described: a stdlib-only
+# ascc_core.py with test_ascc.py, rules ASCC-CHAIN-001..003 and ASCC-CORR-010, a
+# ResourceGraph. None of them is this code. tests/data/synthetic.sarif.json keeps
+# the old rule ids as legacy test data and is not markdown.
+ABSENT_COMPONENTS = (
+    "ascc_core.py",
+    "test_ascc.py",
+    "ResourceGraph",
+    "ASCC-CHAIN-",
+    "ASCC-CORR-010",
+)
+LINK = re.compile(r"\]\(([^)\s]+)\)")
+SCHEME = re.compile(r"^[a-z][a-z0-9+.-]*:")
+
+
+def test_public_markdown_names_no_component_the_code_lacks() -> None:
+    offenders = [
+        f"{p.relative_to(REPO_ROOT)}: {name}"
+        for p in public_markdown()
+        for name in ABSENT_COMPONENTS
+        if name in p.read_text(encoding="utf-8")
+    ]
+    assert not offenders, f"public markdown names components the code lacks: {offenders}"
+
+
+def test_public_markdown_relative_links_resolve() -> None:
+    broken = []
+    for p in public_markdown():
+        for target in LINK.findall(p.read_text(encoding="utf-8")):
+            if SCHEME.match(target) or target.startswith("#"):
+                continue
+            if not (p.parent / target.split("#", 1)[0]).exists():
+                broken.append(f"{p.relative_to(REPO_ROOT)} -> {target}")
+    assert not broken, f"relative links to missing files: {broken}"
+
+
+def test_agent_settings_allow_only_existing_plain_paths() -> None:
+    path = REPO_ROOT / ".claude" / "settings.json"
+    settings = json.loads(path.read_text(encoding="utf-8"))
+    missing = []
+    for rule in settings["permissions"]["allow"]:
+        match = re.fullmatch(r"(?:Read|Edit)\(\./([^*]+)\)", rule)
+        if match and not (REPO_ROOT / match.group(1)).exists():
+            missing.append(rule)
+    assert not missing, f"agent settings allow paths that do not exist: {missing}"
