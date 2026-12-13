@@ -373,8 +373,6 @@ through an over-privileged IAM role attached to an internet-exposed EC2
 instance carrying a critical RCE. Three scanners see fragments of it;
 `ascc correlate` is what ties them together.
 
-See [RUNBOOK.md](RUNBOOK.md) for network/offline setup details.
-
 ## License
 
 MIT
