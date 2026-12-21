@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# commit-msg hook: same header rule as CI (scripts/check-commit-msg.sh).
+# Exempt: merge commits (CI skips them too) and fixup!/squash!/amend! autosquash
+# commits (CI still rejects them if they are pushed without being squashed).
+set -euo pipefail
+
+msgfile="$1"
+root="$(git rev-parse --show-toplevel)"
+
+if [[ -f "$(git rev-parse --git-path MERGE_HEAD)" ]]; then
+  exit 0
+fi
+
+first="$(awk '!/^#/ { print; exit }' "$msgfile")"
+autosquash_re='^(fixup|squash|amend)! '
+if [[ "$first" =~ $autosquash_re ]]; then
+  exit 0
+fi
+
+exec bash "$root/scripts/check-commit-msg.sh" --file "$msgfile"
