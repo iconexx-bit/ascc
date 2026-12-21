@@ -73,11 +73,19 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: ShellCheck
-        # shellcheck is preinstalled on ubuntu-latest runners
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false  # tiny wheels; this job neither reads nor writes a shared cache
+
+      - name: Install just
         run: |
-          shellcheck --version
-          shellcheck -x -S style scripts/*.sh .githooks/*
+          uv tool install rust-just
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: ShellCheck
+        # ShellCheck comes from the locked `shellcheck` group (recipe in the justfile), not from the runner image
+        run: just shellcheck
 
   notify-failure:
     runs-on: ubuntu-latest
