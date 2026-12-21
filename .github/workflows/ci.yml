@@ -66,10 +66,23 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_COMMENTS: "false"  # review comments would need pull-requests: write
 
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: ShellCheck
+        # shellcheck is preinstalled on ubuntu-latest runners
+        run: |
+          shellcheck --version
+          shellcheck -x -S style scripts/*.sh .githooks/*
+
   notify-failure:
     runs-on: ubuntu-latest
     permissions: {}  # posts to webhooks with its own secrets; no GITHUB_TOKEN scope needed
-    needs: [test, secrets-scan]
+    needs: [test, secrets-scan, shellcheck]
     if: ${{ always() && contains(needs.*.result, 'failure') }}
     steps:
       - name: 🚨 Notify Discord
