@@ -34,6 +34,12 @@ dev = [
     "httpx>=0.28",  # the narrator's tests (AI-3, AI-9) run in the dev environment
 ]
 
+# ShellCheck for the CI job `shellcheck` and `just shellcheck`. Its own group: a plain
+# `uv sync` does not install it. 0.11.0 is what the job ran on the runner image (2026-12-21).
+shellcheck = [
+    "shellcheck-py==0.11.0.1",
+]
+
 # One uv version for the VM and CI (A1, 2026-10-25): uv refuses to run under
 # any other version, and astral-sh/setup-uv installs this one when its `version`
 # input is unset, checking the release sha256 it knows.

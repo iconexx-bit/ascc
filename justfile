@@ -13,6 +13,15 @@ lint:
     uv run --locked ruff check --no-cache .
     uv run --locked ruff format --check --no-cache .
 
+# ShellCheck из lock (группа shellcheck), как в CI. Отдельный venv в кэше: в общем .venv пакет сделал бы
+# `uv sync --check` (deps-check в pre-commit) красным. --no-build: только wheel (sdist качает бинарь с GitHub)
+shellcheck:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export UV_PROJECT_ENVIRONMENT="${XDG_CACHE_HOME:-$HOME/.cache}/ascc/shellcheck-venv"
+    uv run --locked --no-build --only-group shellcheck shellcheck --version
+    uv run --locked --no-build --only-group shellcheck shellcheck -x -S style scripts/*.sh .githooks/*
+
 # Инварианты окружения — гейт для остального
 test-env:
     uv run --locked pytest -m env -q
