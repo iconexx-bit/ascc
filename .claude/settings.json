@@ -43,7 +43,21 @@
       "Bash(curl:*)",
       "Bash(wget:*)",
       "Edit(./.git/**)",
-      "Bash(git config:*)"
+      "Bash(git config:*)",
+      "Edit(./.claude/**)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stop-verify.sh",
+            "timeout": 300
+          }
+        ]
+      }
     ]
   }
 }
