@@ -404,6 +404,7 @@ against --numstat column 2.
 - Wazuh active-response (`range-contain-trigger`, `<location>local</location>`)
   was designed but never written to disk. Range containment currently runs via
   systemd + sudoers, not Wazuh.
+- tooling: Stop hook runs `just verify` in bwrap (.claude/hooks/stop-verify.sh) — measure before/after (log: ~/.local/state/ascc-stop-verify/log.tsv), keep or remove after two weeks
 
 ## Operating rules
 

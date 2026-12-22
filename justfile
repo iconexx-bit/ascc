@@ -1,7 +1,10 @@
 set shell := ["bash", "-uc"]
 
 # Линт + полный прогон тестов
-default: lint test
+default: verify
+
+# Единая точка проверки: её же запускает Stop-хук Claude Code (.claude/hooks/stop-verify.sh)
+verify: lint test
 
 # Проверка лока и синхронности окружения (не мутирует)
 deps-check:
@@ -20,7 +23,7 @@ shellcheck:
     set -euo pipefail
     export UV_PROJECT_ENVIRONMENT="${XDG_CACHE_HOME:-$HOME/.cache}/ascc/shellcheck-venv"
     uv run --locked --no-build --only-group shellcheck shellcheck --version
-    uv run --locked --no-build --only-group shellcheck shellcheck -x -S style scripts/*.sh .githooks/*
+    uv run --locked --no-build --only-group shellcheck shellcheck -x -S style scripts/*.sh .githooks/* .claude/hooks/*.sh
 
 # Инварианты окружения — гейт для остального
 test-env:
