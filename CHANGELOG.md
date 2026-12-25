@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+### Fixed
+
+- One Trivy entry without `Title` or `Severity` stopped the whole run with
+  exit 70. Trivy omits both fields when they are empty, so the finding is now
+  kept: the title falls back to the rule ID and the severity is unknown.
+  Fingerprints do not change. Checked by `tests/test_trivy_optional_fields.py`.
+
 ### Removed
 
 - `RUNBOOK.md`: it described an earlier prototype that is not this code (a
