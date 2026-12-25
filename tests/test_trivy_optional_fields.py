@@ -68,7 +68,8 @@ def test_missing_title_falls_back_to_the_rule_id(tmp_path: Path, rule_id: str) -
 def test_missing_severity_is_unknown(tmp_path: Path, rule_id: str) -> None:
     path = _write_without(tmp_path / "trivy.json", rule_id, "Severity")
     severities = {f.rule_id: f.severity for f in TrivyParser().parse(path).findings}
-    assert severities.pop(rule_id) is Severity.UNKNOWN
+    severity = severities.pop(rule_id)
+    assert severity is Severity.UNKNOWN
     assert Severity.UNKNOWN not in severities.values()
 
 
