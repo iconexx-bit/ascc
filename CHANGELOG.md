@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+### Added
+
+- `sandbox/aws/leaky-data-lake`: a Terraform module that builds the Leaky Data
+  Lake in a real AWS sandbox account. It is deliberately vulnerable and holds
+  no scan results. Its safety limits and the control run (the same instance
+  without and with its role) are described in its README and pinned by
+  `tests/test_sandbox_module.py`.
+
 ### Fixed
 
 - One Trivy entry without `Title` or `Severity` stopped the whole run with

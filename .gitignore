@@ -31,3 +31,10 @@ task.md
 task-*.md
 tasks/
 
+
+# Terraform: state and plans carry the account ID; the lock file is committed
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars

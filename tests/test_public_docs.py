@@ -1,7 +1,7 @@
 """Public docs are English and the fixture README says what the code shows.
 
 The repository is English-language. Tracked markdown files a visitor reads (top
-level, .github/, docs/, fixtures/) carry no Cyrillic; CLAUDE.md is the agent's
+level, .github/, docs/, fixtures/, sandbox/) carry no Cyrillic; CLAUDE.md is the agent's
 working contract and is exempt, and git-ignored local files are not public. The Leaky Data Lake fixture README must say that the
 fixture is synthetic (its field layout is pinned to real output by
 tests/test_fixture_layout.py), carry the same funnel line as the README demo (which tests/test_readme_demo.py pins to
@@ -51,7 +51,7 @@ def public_markdown() -> list[Path]:
 def _public(rel: str) -> bool:
     if "/" not in rel:
         return rel not in EXEMPT
-    return rel.split("/", 1)[0] in (".github", "docs", "fixtures")
+    return rel.split("/", 1)[0] in (".github", "docs", "fixtures", "sandbox")
 
 
 def test_public_markdown_is_english() -> None:
