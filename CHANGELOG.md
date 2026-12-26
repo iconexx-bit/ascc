@@ -12,6 +12,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
   no scan results. Its safety limits and the control run (the same instance
   without and with its role) are described in its README and pinned by
   `tests/test_sandbox_module.py`.
+- `fixtures/leaky_data_lake_control_run`: the result of that control run on a
+  live AWS account. The same instance gives no attack chain without its role
+  and one chain with it; the role is the only thing that changed. The README
+  states the limits, one of them new: ASCC draws no path from the internet to
+  a public bucket. Checked by `tests/test_control_run.py`.
 
 ### Fixed
 

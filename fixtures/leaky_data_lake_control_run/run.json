@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-26",
+  "region": "us-east-2",
+  "ascc_commit": "82e4b623e2b55a91ccba0dca0e0bebecb8c2008e",
+  "module_main_tf_sha256": "b0350b0c2e300e4fd6d62ebbd08d45b892fd26cd8a167561e1267c615e85d006",
+  "same_instance": true,
+  "chains": {
+    "without_role": 0,
+    "with_role": 1,
+    "with_role_and_public_canary": 1
+  },
+  "anonymous_http": {
+    "get_before": 403,
+    "get_after": 200,
+    "list_after": 403
+  },
+  "failed_checks_added_by_public_canary": [
+    "s3_bucket_cross_account_access",
+    "s3_bucket_level_public_access_block",
+    "s3_bucket_public_access"
+  ],
+  "resources_left_after_destroy": 0,
+  "duration_seconds": 1122
+}

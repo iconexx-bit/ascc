@@ -6,7 +6,7 @@
 A Terraform module that builds the resources of the synthetic fixture
 [`fixtures/leaky_data_lake`](../../../fixtures/leaky_data_lake/README.md) in a real
 account, so that Prowler, Trivy and Checkov can scan something that exists. This
-directory holds the environment only: it contains no scan results and claims none.
+directory holds the environment only: it contains no scan results.
 
 ## What is wrong here on purpose
 
@@ -41,6 +41,10 @@ instance has the role. Change one thing and scan twice, in this order:
 The order matters. The AWS provider ignores a removed `iam_instance_profile` on a
 running instance and reports success, so the reverse order would scan an unchanged
 environment. A postcondition in `main.tf` fails the run in that case.
+
+Result of the run on 2026-12-26: 0 chains without the role, 1 chain with it, on the same
+instance. The findings and what they do not show are in
+[`fixtures/leaky_data_lake_control_run`](../../../fixtures/leaky_data_lake_control_run/README.md).
 
 `role_mode=narrow` is not a control: the role can still read the bucket, and ASCC
 draws no edge for a policy that is not `*` on `*`.

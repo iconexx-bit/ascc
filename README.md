@@ -143,6 +143,14 @@ Terraform does not have to. The `can_access` edge is a wildcard inline policy
 exhaustive — KMS key policies and VPC endpoint policies are not checked either.
 <!-- /readme-demo:chain -->
 
+**Does the chain follow the cause?** The control run on 2026-12-26: one instance,
+scanned twice on a live AWS account. Without the role: 0 chains. With it: 1 chain. The
+role is the only thing that changed in Prowler's record of the instance, and the other
+two edges were there both times. This is one run in one account, and the access itself was
+not tried. ASCC also draws no path from the internet to a public bucket: opening one
+added three failed checks and no chain. Findings, numbers and limits are in
+[`fixtures/leaky_data_lake_control_run/`](fixtures/leaky_data_lake_control_run/README.md).
+
 ## Runtime evidence: was the agent contained?
 
 <!-- readme-demo:evidence -->
