@@ -19,6 +19,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
   exit 70. Trivy omits both fields when they are empty, so the finding is now
   kept: the title falls back to the rule ID and the severity is unknown.
   Fingerprints do not change. Checked by `tests/test_trivy_optional_fields.py`.
+- `fixtures/leaky_data_lake_real` still held identifiers that lead to the lab
+  account without naming its number: the unique ID of an instance profile, the
+  S3 canonical user ID and the owner's user ID in a role tag. They are
+  placeholders now, and no tracked file may hold such identifiers. Findings and
+  chains do not change. Checked by `tests/test_repo_hygiene.py`.
 
 ### Removed
 

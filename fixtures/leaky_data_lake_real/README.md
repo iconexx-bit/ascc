@@ -19,6 +19,12 @@ In every file:
 
 - The lab account ID is `123456789012`, a placeholder from the AWS
   documentation.
+- Identifiers that name the account without its number are placeholders too:
+  the unique ID of the instance profile and the S3 canonical user ID are the
+  examples from the AWS documentation, and the owner's user ID in the tag
+  `OwnerLocalUserId` of the roles AWS manages is
+  `00000000-0000-0000-0000-00000000000a`. The one unique ID left is that of the
+  AWS policy `AdministratorAccess`, which is the same in every account.
 - The home directory of the machine that ran the scans is `/home/user`.
 - Prowler names its output after the account and the time of the run; the
   file is `prowler.json` here.
