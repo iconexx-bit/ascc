@@ -208,6 +208,12 @@ def _graph_stats(graph: Graph, chains: tuple[Chain, ...]) -> dict:
     if graph.non_principal_wildcards:
         # A `*/*` policy on something that is not a principal draws no edge (O49).
         stats["non_principal_wildcards"] = graph.non_principal_wildcards
+    if graph.unevaluated_roles:
+        # "No edge" from these roles does not mean "no access" (O155).
+        stats["unevaluated_roles"] = graph.unevaluated_roles
+    if graph.ambiguous_principals:
+        # Several roles behind one node key: no edge is guessed (O155).
+        stats["ambiguous_principals"] = graph.ambiguous_principals
     items = [item for node in graph.nodes for item in node.evidence]
     if items:
         # Evidence on a node no chain reaches is still counted, never dropped silently.

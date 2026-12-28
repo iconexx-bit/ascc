@@ -18,8 +18,27 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
   states the limits, one of them new: ASCC draws no path from the internet to
   a public bucket. Checked by `tests/test_control_run.py`.
 
+- The attack graph reads more ways to reach a bucket: `s3:*` on every resource,
+  and a policy attached to the role, AdministratorAccess included. Checked by
+  `tests/test_graph_policy_limits.py`.
+- What the graph could not evaluate is no longer silent. A `can_access` edge
+  names the limits found next to it (`unevaluated_limits`: a condition, a
+  partial deny, a permissions boundary, a deny in the bucket policy).
+  `graph_stats.unevaluated_roles` counts the roles an instance assumes whose
+  access could not be told, `graph_stats.ambiguous_principals` the nodes that
+  hold several roles and draw no edge. `ascc correlate` prints a line for each,
+  and for references that match no resource, under the chain count. ASCC is
+  still not a policy evaluator. Checked by `tests/test_graph_policy_limits.py`.
+
 ### Fixed
 
+- Attack graph: a path was drawn where there was none. An explicit deny of the
+  same access in the role's own policies now closes it, and a wildcard policy of
+  another role with the same name in another account, or with "_" for "-", no
+  longer counts for the role on the instance. Checked by
+  `tests/test_graph_policy_limits.py`.
+- `unobserved_layers` listed the bucket policy even when the scanner had read
+  it. Checked by `tests/test_graph_policy_limits.py`.
 - One Trivy entry without `Title` or `Severity` stopped the whole run with
   exit 70. Trivy omits both fields when they are empty, so the finding is now
   kept: the title falls back to the rule ID and the severity is unknown.

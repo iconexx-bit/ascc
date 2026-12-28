@@ -18,7 +18,24 @@ from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
-from ascc.schema.identity import ARN_RE, MatchKey, RefScheme, ResourceRef, resolve
+from ascc.correlate.policies import (
+    DATA_STORE_TYPES,
+    FULL,
+    PRINCIPAL_TYPES,
+    PolicyFacts,
+    Principal,
+    allows_all,
+    holders,
+    inline_documents,
+    is_unevaluated,
+    metadata_of,
+    profile_arn_of,
+    profile_role,
+    read_policies,
+    resolve_arn,
+    statements_of,
+)
+from ascc.schema.identity import MatchKey
 from ascc.schema.taxonomy import Category
 
 if TYPE_CHECKING:
@@ -36,12 +53,8 @@ EDGE_CONFIDENCE: Mapping[str, float] = MappingProxyType(
         "policy_wildcard": 1.0,
     }
 )
-UNOBSERVED_LAYERS: tuple[str, ...] = ("bucket_policy", "permissions_boundary", "rcp", "scp")
-# A wildcard policy reaches only nodes where data lives, and only a principal
-# holds one (CLAUDE.md, "Graph and chains (A2)"; runbook O49). A node counts
-# when any member is of one of these (service, resource_type) pairs.
-DATA_STORE_TYPES: frozenset[tuple[str, str]] = frozenset({("s3", "bucket")})
-PRINCIPAL_TYPES: frozenset[tuple[str, str]] = frozenset({("iam", "role"), ("iam", "user")})
+# Layers that can deny access. An edge lists those the run did not carry.
+DENY_LAYERS: tuple[str, ...] = ("bucket_policy", "permissions_boundary", "rcp", "scp")
 TARGET_TAG = "DataClassification"
 
 
@@ -87,6 +100,12 @@ class Graph:
     # Resources with a `*/*` policy that are not a principal: no edge is drawn
     # from them, and the count says so.
     non_principal_wildcards: int = 0
+    # Roles an instance assumes whose access ASCC could not tell: no edge is
+    # drawn, and the count says that this is not "no access".
+    unevaluated_roles: int = 0
+    # Nodes where the role an instance assumes and the role that has access can
+    # be different ones: no edge is drawn to or from them.
+    ambiguous_principals: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,6 +175,8 @@ def build_graph(run: CorrelationRun) -> Graph:
             ),
         )
 
+    facts = read_policies(run, node_of)
+    drawn, ambiguous = holders(facts)
     edges: dict[tuple[str, str, str, str], Edge] = {}
     dropped = 0
     unread: set[str] = set()
@@ -163,16 +184,19 @@ def build_graph(run: CorrelationRun) -> Graph:
     for scan in run.scan_runs:
         for finding in scan.findings:
             unread.update(_unread_sources(finding))
-            for edge in _edges_from(finding, scan.scanner, node_of, nodes):
+            for edge in _edges_from(finding, scan.scanner, node_of, nodes, facts):
                 if edge is None:
                     dropped += 1
                     continue
                 if isinstance(edge, _NonPrincipal):
                     non_principal.add(edge.uid)
                     continue
-                ident = (str(edge.src), edge.kind, str(edge.dst), edge.method)
-                if ident not in edges or edge.evidence < edges[ident].evidence:
-                    edges[ident] = edge
+                if edge.dst not in ambiguous:
+                    _keep(edges, edge)
+    assumed = {edge.dst for edge in edges.values() if edge.kind == "assumes"}
+    for principal in drawn:
+        for edge in _can_access(principal, facts, nodes):
+            _keep(edges, edge)
     ordered = tuple(edges[k] for k in sorted(edges))
     return Graph(
         nodes=tuple(nodes.values()),
@@ -180,7 +204,16 @@ def build_graph(run: CorrelationRun) -> Graph:
         dropped_edges=dropped,
         unread_edge_sources=len(unread),
         non_principal_wildcards=len(non_principal),
+        unevaluated_roles=sum(is_unevaluated(node, facts) for node in assumed),
+        ambiguous_principals=len(ambiguous),
     )
+
+
+def _keep(edges: dict[tuple[str, str, str, str], Edge], edge: Edge) -> None:
+    """One edge per (src, kind, dst, method), whatever the order of findings."""
+    ident = (str(edge.src), edge.kind, str(edge.dst), edge.method)
+    if ident not in edges or edge.evidence < edges[ident].evidence:
+        edges[ident] = edge
 
 
 def _account(raw: dict) -> str | None:
@@ -203,11 +236,6 @@ def _merged_tags(run: CorrelationRun, keys: set[MatchKey]) -> dict[str, str]:
     return {tag: next(iter(values)) for tag, values in sorted(seen.items()) if len(values) == 1}
 
 
-def _resolve_arn(value: str, scanner: str) -> MatchKey | None:
-    resolution = resolve(ResourceRef(scheme=RefScheme.ARN, value=value, scanner=scanner))
-    return resolution.key if resolution else None
-
-
 def _is_any(node: Node, types: frozenset[tuple[str, str]]) -> bool:
     return any((key.service, key.resource_type) in types for key in node.members)
 
@@ -222,7 +250,11 @@ def _find(nodes: Mapping[MatchKey, Node], service: str, rtype: str, ident: str) 
 
 
 def _edges_from(
-    finding, scanner: str, node_of: Mapping[MatchKey, MatchKey], nodes: Mapping[MatchKey, Node]
+    finding,
+    scanner: str,
+    node_of: Mapping[MatchKey, MatchKey],
+    nodes: Mapping[MatchKey, Node],
+    facts: PolicyFacts,
 ) -> Iterator[Edge | _NonPrincipal | None]:
     """Yield an Edge per resolvable reference, None per dropped one and a
     _NonPrincipal per `*/*` policy held by something that is not a principal."""
@@ -234,11 +266,11 @@ def _edges_from(
         data = res.get("data") or {}
         if not isinstance(data, dict):
             continue
-        src_key = _resolve_arn(uid, scanner)
+        src_key = resolve_arn(uid, scanner)
         src = nodes.get(node_of.get(src_key)) if src_key else None
         if src is None:
             continue
-        metadata = _metadata(data)
+        metadata = metadata_of(data)
 
         for sg_id in data.get("security_groups") or metadata.get("security_groups") or ():
             sg = _find(nodes, "ec2", "security-group", str(sg_id))
@@ -255,45 +287,12 @@ def _edges_from(
                 else None
             )
 
-        profile_arn = data.get("iam_instance_profile_arn")
-        profile = metadata.get("instance_profile")
-        if profile_arn is None and isinstance(profile, dict):
-            profile_arn = profile.get("Arn")
-        if isinstance(profile_arn, str):
-            yield _assumes(src, profile_arn, scanner, nodes)
+        profile_arn = profile_arn_of(data)
+        if profile_arn is not None:
+            yield _assumes(src, profile_arn, scanner, nodes, facts)
 
-        flat_wildcard = data.get("inline_policy_actions") == ["*"] and data.get(
-            "inline_policy_resources"
-        ) == ["*"]
-        # Current OCSF: an inline policy is its own resource whose uid is the
-        # role's ARN. A managed policy (AdministratorAccess) draws no edge (O49).
-        inline_wildcard = metadata.get("type") == "Inline" and _allows_all(metadata.get("document"))
-        if flat_wildcard or inline_wildcard:
-            if _is_any(src, PRINCIPAL_TYPES):
-                yield from _wildcard(src, uid, scanner, nodes)
-            else:
-                yield _NonPrincipal(uid)
-
-
-def _metadata(data: dict) -> dict:
-    metadata = data.get("metadata")
-    return metadata if isinstance(metadata, dict) else {}
-
-
-def _allows_all(document: object) -> bool:
-    """An Allow statement with Action "*" and Resource "*" (string or list)."""
-    if not isinstance(document, dict):
-        return False
-    statements = document.get("Statement")
-    if isinstance(statements, dict):
-        statements = [statements]
-    return any(
-        isinstance(s, dict)
-        and s.get("Effect") == "Allow"
-        and s.get("Action") in ("*", ["*"])
-        and s.get("Resource") in ("*", ["*"])
-        for s in statements or ()
-    )
+        if not _is_any(src, PRINCIPAL_TYPES) and any(map(allows_all, inline_documents(data))):
+            yield _NonPrincipal(uid)
 
 
 def _unread_sources(finding) -> set[str]:
@@ -305,7 +304,7 @@ def _unread_sources(finding) -> set[str]:
         if not isinstance(res, dict) or not isinstance(res.get("uid"), str):
             continue
         data = res.get("data") if isinstance(res.get("data"), dict) else {}
-        metadata = _metadata(data)
+        metadata = metadata_of(data)
         if res.get("type") == "AwsEc2Instance" and ":instance/" in res["uid"]:
             flat = ("security_groups", "iam_instance_profile_arn")
             nested = ("security_groups", "instance_profile")
@@ -321,37 +320,63 @@ def _unread_sources(finding) -> set[str]:
 
 
 def _assumes(
-    src: Node, profile_arn: str, scanner: str, nodes: Mapping[MatchKey, Node]
+    src: Node,
+    profile_arn: str,
+    scanner: str,
+    nodes: Mapping[MatchKey, Node],
+    facts: PolicyFacts,
 ) -> Edge | None:
-    m = ARN_RE.match(profile_arn)
-    if not m or not m["tail"].startswith("instance-profile/"):
+    profile = profile_role(profile_arn)
+    if profile is None:
         return None
-    name = m["tail"].split("/")[-1]
+    account, name = profile
     role = _find(nodes, "iam", "role", name)
-    if role is None or (role.accounts and m["account"] not in role.accounts):
+    if role is None or (role.accounts and account not in role.accounts):
+        return None
+    # The node key drops the account and joins "_" with "-"; where the run has
+    # the ARNs of the node's roles, one of them has to match.
+    known = {(p.account, p.name.lower()) for p in facts.on_node.get(role.key, ())}
+    if known and (account, name.lower()) not in known:
         return None
     return _edge(src, role, "assumes", "profile_role_name", scanner, f"{profile_arn} name={name}")
 
 
-def _wildcard(src: Node, uid: str, scanner: str, nodes: Mapping[MatchKey, Node]) -> Iterator[Edge]:
+def _can_access(
+    principal: Principal, facts: PolicyFacts, nodes: Mapping[MatchKey, Node]
+) -> Iterator[Edge]:
     for node in nodes.values():
-        if node.key == src.key or not _is_any(node, DATA_STORE_TYPES):
+        services = sorted(
+            {k.service for k in node.members if (k.service, k.resource_type) in DATA_STORE_TYPES}
+        )
+        if not services or (node.accounts and principal.account not in node.accounts):
             continue
-        if node.accounts and src.accounts and not (node.accounts & src.accounts):
+        access = facts.access[principal.uid][services[0]]
+        if access.kind != FULL:
             continue
-        match = "same" if node.accounts & src.accounts else "unverified"
+        policies = facts.stores.get(node.key)  # None: the run did not carry it
+        limits = set(access.limits)
+        if any(s.get("Effect") == "Deny" for p in policies or () for s in statements_of(p)):
+            limits.add("bucket_policy")
+        unobserved = set(DENY_LAYERS) - limits
+        if policies is not None:
+            unobserved.discard("bucket_policy")
+        if access.unread:
+            unobserved.add("identity_policy")
+        properties: list[tuple[str, object]] = [
+            ("account_match", "same" if node.accounts else "unverified"),
+            ("deny_check", "present_not_evaluated" if limits else "not_observed"),
+            ("unobserved_layers", tuple(sorted(unobserved))),
+        ]
+        if limits:
+            properties.append(("unevaluated_limits", tuple(sorted(limits))))
         yield _edge(
-            src,
+            nodes[principal.node],
             node,
             "can_access",
             "policy_wildcard",
-            scanner,
-            f"{uid} inline_policy actions=* resources=*",
-            (
-                ("account_match", match),
-                ("deny_check", "not_observed"),
-                ("unobserved_layers", UNOBSERVED_LAYERS),
-            ),
+            principal.scanner,
+            access.evidence,
+            tuple(properties),
         )
 
 

@@ -43,8 +43,9 @@ SHA-256 of the full files, after the account ID was replaced:
 
 - The access itself was not tried: no request was made from the instance to the bucket.
   The chain says that the path exists in the configuration, at confidence 0.6.
-- Service control policies, bucket policies and permission boundaries were not read; the
-  chain says so in `unobserved_layers`.
+- Service control policies, resource control policies and permission boundaries were not
+  read, nor was the managed policy attached to the role; the chain says so in
+  `unobserved_layers`. The bucket policy was read: there was none.
 - In step 3 the canary file could be read by anyone (HTTP 200; listing stayed 403) and
   three more checks failed, but the number of chains did not change: ASCC draws no path
   from the internet to a public bucket.

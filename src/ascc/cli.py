@@ -385,6 +385,8 @@ def correlate(
         )
     else:
         console.print("Attack chains: 0")
+    for line in _graph_limits(chains, graph_props["graph_stats"]):
+        console.print(f"[yellow]{line}[/yellow]")
 
     evidence = graph_props["graph_stats"].get("evidence")
     if evidence:
@@ -393,6 +395,32 @@ def correlate(
             f"({evidence['verified']} verified, {evidence['not_verified']} not verified; "
             f"{evidence['on_chain_nodes']} on chain nodes; binding declared, not observed)"
         )
+
+
+def _graph_limits(chains: list[dict], stats: dict) -> list[str]:
+    """What the chain count does not show (CLAUDE.md, "Identity policies").
+    Empty for a run with nothing to add."""
+    lines = []
+    found = [
+        {
+            limit
+            for edge in chain["edges"]
+            for limit in edge["properties"].get("unevaluated_limits", ())
+        }
+        for chain in chains
+    ]
+    limited = [limits for limits in found if limits]
+    if limited:
+        names = ", ".join(sorted(set().union(*limited)))
+        lines.append(f"Limits found but not evaluated on {len(limited)} chain(s): {names}")
+    for name, text in (
+        ("unevaluated_roles", "Roles whose access was not evaluated"),
+        ("ambiguous_principals", "Roles that share one key, no edge drawn"),
+        ("dropped_edges", "References that match no resource"),
+    ):
+        if stats.get(name):
+            lines.append(f"{text}: {stats[name]}")
+    return lines
 
 
 if __name__ == "__main__":
