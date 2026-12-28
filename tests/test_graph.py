@@ -199,11 +199,13 @@ def test_chains_identical_across_hash_seeds() -> None:
     assert "chain-" in outs[0]
 
 
-def test_graph_module_is_stdlib_and_core_only() -> None:
+@pytest.mark.parametrize("module", ["graph", "policies"])
+def test_graph_module_is_stdlib_and_core_only(module: str) -> None:
     """No NetworkX, no extras: the graph is part of the deterministic core."""
     import ast
 
-    tree = ast.parse((REPO_ROOT / "src/ascc/correlate/graph.py").read_text(encoding="utf-8"))
+    source = REPO_ROOT / "src/ascc/correlate" / f"{module}.py"
+    tree = ast.parse(source.read_text(encoding="utf-8"))
     roots = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):

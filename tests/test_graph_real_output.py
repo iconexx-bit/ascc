@@ -7,13 +7,14 @@ the same facts under `resources[].data.metadata`, an inline policy as a
 resource of its own, and tags as `[{Key, Value}]`, so on real output the graph
 drew no edge and no chain, and said nothing (`dropped_edges` stayed 0). Both
 layouts are read now; two real entry check IDs have a category; a managed
-`*/*` policy draws no edge (O49); resources whose edge fields are absent in
+`*/*` policy draws no edge of its own (O49), a role it is attached to does (O155); resources whose edge fields are absent in
 both layouts are counted in `graph_stats.unread_edge_sources`.
 """
 
 from __future__ import annotations
 
 import json
+from collections import Counter
 from pathlib import Path
 
 from ascc.correlate.graph import build_graph, find_chains
@@ -35,6 +36,8 @@ ENTRY_IDS = (
     "ec2_securitygroup_allow_ingress_from_internet_to_tcp_port_22",
 )
 CAN_ACCESS = 2  # role -> the two bucket nodes (O49); the account is no bucket (O50)
+# The role AWS manages in the lab account; AdministratorAccess is attached to it (O155).
+ADMIN_ROLE = "aws:iam:role:managed/accountfullaccessrole"
 
 
 def _run(prowler: Path = REAL / "prowler.json") -> CorrelationRun:
@@ -56,7 +59,8 @@ def test_real_output_draws_the_expected_edges() -> None:
     assert (ROLE, "can_access", BUCKET) in triples
     kinds = [e.kind for e in edges]
     assert (kinds.count("exposes"), kinds.count("assumes")) == (1, 1)
-    assert kinds.count("can_access") == CAN_ACCESS
+    by_source = Counter(str(e.src) for e in edges if e.kind == "can_access")
+    assert by_source == {ROLE: CAN_ACCESS, ADMIN_ROLE: CAN_ACCESS}
 
 
 def test_real_output_has_the_demo_chain() -> None:
@@ -93,9 +97,9 @@ def test_inline_policy_without_star_on_both_draws_no_wildcard(tmp_path: Path) ->
                         statement[field] = value
         path = tmp_path / f"prowler-{field}.json"
         path.write_text(json.dumps(entries), encoding="utf-8")
-        kinds = [e.kind for e in build_graph(_run(path)).edges]
-        assert "can_access" not in kinds, field
-        assert kinds.count("exposes") == 1, field
+        edges = build_graph(_run(path)).edges
+        assert [e for e in edges if (e.kind, str(e.src)) == ("can_access", ROLE)] == [], field
+        assert [e.kind for e in edges].count("exposes") == 1, field
 
 
 def test_unread_edge_sources_are_counted(tmp_path: Path) -> None:
@@ -117,7 +121,8 @@ def test_unread_edge_sources_are_counted(tmp_path: Path) -> None:
     assert stripped and build_graph(run).unread_edge_sources == len(stripped)
     stats = graph_properties(run)["graph_stats"]
     assert stats["unread_edge_sources"] == len(stripped)
-    assert stats["edges"] == 0
+    # What is left comes from the role with AdministratorAccess attached (O155).
+    assert stats["edges_by_kind"] == {"can_access": CAN_ACCESS}
 
 
 def test_no_unread_count_when_every_field_was_read() -> None:

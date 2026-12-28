@@ -314,7 +314,7 @@ ingest -> correlate -> [export]
 | `schema/` | Identity resolution with provenance (`MatchKey`, `resolve()`), cluster bridging (`BridgeFact`, `ResourceCluster`) |
 | `ingest/` | Trivy, Prowler, Checkov parsers and the containment lab's `clab/v1` SARIF behind a common `ScannerParser` interface, plus a `sniff()`-based registry dispatcher |
 | `store/` | `FactRepository` with in-memory and JSONL backends; TTL marks facts stale, never deletes; `--store PATH` adds cross-run cluster and ghost membership to SARIF; a store in another format version, or with a corrupt line before the last, is refused with exit code 70 and nothing is written |
-| `correlate/` | `build_clusters()` → `ResourceCluster` (Union-Find clustering, `bridge.py`) + `CorrelationRun` (tag-conflict resolution, `effective_confidence()`, `run.py`); `build_graph()` + `find_chains()` → attack graph and entry-to-target chains (`graph.py`) |
+| `correlate/` | `build_clusters()` → `ResourceCluster` (Union-Find clustering, `bridge.py`) + `CorrelationRun` (tag-conflict resolution, `effective_confidence()`, `run.py`); `build_graph()` + `find_chains()` → attack graph and entry-to-target chains (`graph.py`), with the policy facts behind its access edges (`policies.py`) |
 | `export/` | `to_sarif()` — SARIF 2.1.0, deterministic result ordering, `--output PATH` with atomic write; chains and graph stats in `runs[0].properties` |
 
 CI runs lint, format check and tests (including byte-level determinism and SARIF

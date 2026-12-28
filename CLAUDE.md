@@ -740,7 +740,8 @@ observed_together carries the second-highest confidence in the table.
 ## Graph and chains (A2)
 
 Contract 2026-10-26 (runbook v8.25-v8.26), written before the code.
-Code: src/ascc/correlate/graph.py. Gate: tests/test_graph.py.
+Code: src/ascc/correlate/graph.py; policy facts in correlate/policies.py.
+Gate: tests/test_graph.py, tests/test_graph_policy_limits.py.
 
 - Nodes. A node is one cluster of CorrelationRun.clusters (the same clusters
   the SARIF export reads, history included when --store is populated) or one
@@ -761,12 +762,14 @@ Code: src/ascc/correlate/graph.py. Gate: tests/test_graph.py.
   - assumes: instance -> IAM role; method profile_role_name; confidence 0.6;
     source: `iam_instance_profile_arn`; the role is the node with member
     iam:role:<profile name> after _normalize_identifier(). A role with a known
-    account other than the profile ARN's account gets no edge. Heuristic: the
-    AWS console names a role's instance profile after the role, Terraform does
-    not; 0.6 says exactly that.
+    account other than the profile ARN's account gets no edge, and where the
+    run has the ARNs of the node's roles, one of them must carry the profile's
+    account and name (the node key drops the account and joins "_" with "-").
+    Heuristic: the AWS console names a role's instance profile after the role,
+    Terraform does not; 0.6 says exactly that.
   - can_access: principal -> data store; method policy_wildcard; confidence
-    1.0; source: `inline_policy_actions == ["*"]` and
-    `inline_policy_resources == ["*"]`. A principal is a node with a member
+    1.0; source: the principal's identity policies (see Identity policies
+    below). A principal is a node with a member
     in graph.PRINCIPAL_TYPES: `iam:role`, `iam:user`. A data store is a node
     with a member in graph.DATA_STORE_TYPES: `s3:bucket`. `*/*` says what a
     principal may do; the graph asks which data it reaches, so no edge goes to
@@ -775,10 +778,10 @@ Code: src/ascc/correlate/graph.py. Gate: tests/test_graph.py.
     graph_stats.non_principal_wildcards (number of such resources; emitted
     only when > 0). A node with a known account that does not match the
     role's gets no edge. Properties: account_match ("same" |
-    "unverified"), deny_check = "not_observed", unobserved_layers =
-    ["bucket_policy", "permissions_boundary", "rcp", "scp"] (sorted): explicit
-    denies in those layers are not in the scanner data, so the edge is an upper
-    bound on access, and says so.
+    "unverified"), deny_check ("not_observed" | "present_not_evaluated"),
+    unobserved_layers (sorted; at most "bucket_policy", "identity_policy",
+    "permissions_boundary", "rcp", "scp"): the layers the run did not carry, so
+    the edge is an upper bound on access, and says so.
   Source fields are Prowler OCSF `resources[].data` (the flat layout, read
   until v0.4.0 and removed after it; the fixtures use the nested one, O88).
   Current OCSF (Prowler 5.46) carries the same facts elsewhere, and both
@@ -787,12 +790,46 @@ Code: src/ascc/correlate/graph.py. Gate: tests/test_graph.py.
   own (type AwsIamPolicy, `metadata.type` "Inline", uid = the role's ARN)
   whose `metadata.document` has an Allow statement with Action "*" and
   Resource "*". A managed policy (`metadata.type` not "Inline", e.g.
-  AdministratorAccess) draws no edge (runbook O49). Tags come from
+  AdministratorAccess) draws no edge of its own (runbook O49); the role or
+  user it is attached to does. Tags come from
   `resources[].tags` or `data.metadata.tags` ([{Key, Value}]).
   graph_stats.unread_edge_sources counts instance and inline-policy resources
   whose edge fields are absent in both layouts; emitted only when > 0.
   Pinned by tests/test_graph_real_output.py and
   tests/test_graph_can_access.py.
+- Identity policies (contract 2026-12-27, runbook O155). ASCC is not a policy
+  evaluator (decision 2026-10-26): it recognises full access and full denial
+  and names what lies in between. Facts are kept per ARN, not per node.
+  - Read: inline documents; the documents of the principal's
+    `attached_policies`, joined by policy ARN; AdministratorAccess counts as
+    `*` on `*` by its ARN alone. `inline_policies` and `attached_policies`
+    name the policies whose documents the run does not carry (Prowler reports
+    a policy only in a failed check). An empty list is taken as none.
+  - Full: Action `*`, `*:*` or `<service>:*` (any case, alone or in a list) and
+    Resource `*`. A full Allow draws the edge. A full Deny without a Condition,
+    in any policy of the principal, wins: no edge.
+  - In between, next to a full Allow: the edge and its confidence stay,
+    deny_check is "present_not_evaluated" and unevaluated_limits (sorted,
+    omitted when empty) names what was found: "bucket_policy" (the bucket's
+    policy has a Deny), "condition" (no full Allow without a Condition),
+    "deny_statement" (a Deny that touches the service and is not full),
+    "permissions_boundary" (the principal has one).
+  - A layer the run carries is not listed as unobserved. Prowler 5.46 writes a
+    bucket policy as {} when there is none and null when the call failed, so {}
+    is read. It writes a role's permissions_boundary as null in both cases, so
+    null stays unobserved. "identity_policy" is listed when a policy of the
+    principal is known by name only.
+  - graph_stats.unevaluated_roles counts the roles an instance assumes that
+    draw no edge because a policy is known by name only or lies in between:
+    "no edge" there is not "no access".
+  - One node can hold several roles. Access is drawn from the role an instance
+    assumes. Where instances assume several roles of one node, or one without
+    access while another has it, no edge is drawn to or from the node, and
+    graph_stats.ambiguous_principals counts it.
+  - Both counts are emitted only when > 0. After the chain count the CLI prints
+    one line for each of: limits found on a chain, unevaluated roles, ambiguous
+    nodes, dropped references. A run with none of them prints no extra line.
+  Pinned by tests/test_graph_policy_limits.py.
 - Relation confidences live in graph.EDGE_CONFIDENCE; identity confidences in
   store.policy.MAX_CONFIDENCE. One document, two code tables, never mixed:
   identity says "A and B are one resource", relation says "A leads to B".

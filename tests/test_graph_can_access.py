@@ -77,7 +77,8 @@ def test_wildcard_on_a_non_principal_draws_no_edge_and_is_counted(tmp_path: Path
     path.write_text(json.dumps(entries), encoding="utf-8")
     run = _run(path)
     graph = build_graph(run)
-    assert [edge for edge in graph.edges if edge.kind == "can_access"] == []
+    sources = {str(edge.src) for edge in graph.edges if edge.kind == "can_access"}
+    assert sources == {"aws:iam:role:managed/accountfullaccessrole"}  # attached, not inline (O155)
     assert find_chains(graph) == ()
     assert graph.non_principal_wildcards == 1
     assert graph_properties(run)["graph_stats"]["non_principal_wildcards"] == 1
