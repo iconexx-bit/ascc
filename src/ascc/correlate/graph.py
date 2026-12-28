@@ -34,6 +34,7 @@ from ascc.correlate.policies import (
     read_policies,
     resolve_arn,
     statements_of,
+    stops_read,
 )
 from ascc.schema.identity import MatchKey
 from ascc.schema.taxonomy import Category
@@ -355,11 +356,13 @@ def _can_access(
             continue
         policies = facts.stores.get(node.key)  # None: the run did not carry it
         limits = set(access.limits)
-        if any(s.get("Effect") == "Deny" for p in policies or () for s in statements_of(p)):
+        if any(stops_read(s, services[0]) for p in policies or () for s in statements_of(p)):
             limits.add("bucket_policy")
         unobserved = set(DENY_LAYERS) - limits
         if policies is not None:
             unobserved.discard("bucket_policy")
+        if access.boundary_read:
+            unobserved.discard("permissions_boundary")
         if access.unread:
             unobserved.add("identity_policy")
         properties: list[tuple[str, object]] = [

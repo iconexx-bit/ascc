@@ -23,7 +23,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
   `tests/test_graph_policy_limits.py`.
 - What the graph could not evaluate is no longer silent. A `can_access` edge
   names the limits found next to it (`unevaluated_limits`: a condition, a
-  partial deny, a permissions boundary, a deny in the bucket policy).
+  partial deny, a permissions boundary, a deny in the bucket policy). A deny
+  that stops no read, such as "HTTPS only", is not one of them, and a boundary
+  is read when the scan carries its document.
   `graph_stats.unevaluated_roles` counts the roles an instance assumes whose
   access could not be told, `graph_stats.ambiguous_principals` the nodes that
   hold several roles and draw no edge. `ascc correlate` prints a line for each,
@@ -40,11 +42,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
   fingerprints of these findings do, because a fingerprint covers the resource:
   code scanning shows them once as new. Checked by
   `tests/test_checkov_parent_resource.py`.
-- Attack graph: a path was drawn where there was none. An explicit deny of the
-  same access in the role's own policies now closes it, and a wildcard policy of
-  another role with the same name in another account, or with "_" for "-", no
-  longer counts for the role on the instance. Checked by
-  `tests/test_graph_policy_limits.py`.
+- Attack graph: a path was drawn where there was none. An explicit deny of
+  reads in the role's own policies, or a permissions boundary that allows no
+  read, now closes it, and a wildcard policy of another role with the same name
+  in another account, or with "_" for "-", no longer counts for the role on the
+  instance. Checked by `tests/test_graph_policy_limits.py`.
 - `unobserved_layers` listed the bucket policy even when the scanner had read
   it. Checked by `tests/test_graph_policy_limits.py`.
 - One Trivy entry without `Title` or `Severity` stopped the whole run with
