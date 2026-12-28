@@ -1,0 +1,908 @@
+{
+ "schema": "ascc-edge-confidence/v1",
+ "date": "2026-12-28",
+ "question": "A principal has every S3 action on every resource and one unevaluated limit. Is s3:GetObject still allowed?",
+ "request": "s3:GetObject over HTTPS (TLS 1.3) by an EC2 role in the account and organisation of the bucket",
+ "simulator": "@cloud-copilot/iam-simulate 0.1.173",
+ "ascc_policies_sha256": "4417c17e0be6ceba58503d309e8ba4caf69d2efa6752cea172b64209b5e17e47",
+ "repositories_searched": 303,
+ "commits": {
+  "Enterprise-CMCS/macpro-mdct-mcr": "e346a17644fbab565f54ac58cd7a99dea1bc0406",
+  "Enterprise-CMCS/macpro-quickstart-serverless": "d568053556b4d6289bba5fc172043ca37ebedd39",
+  "aws-samples/aws-secure-environment-accelerator": "5bd23c02d8f6815010be4c71a3ec5877caec3446",
+  "aws-samples/aws-security-reference-architecture-examples": "9706b763f10db26eb34d5d238a607a9bc5227658",
+  "aws-samples/example-permissions-boundary": "91c31c6ba1c72d52c43bc9a965be234c8058051f",
+  "aws-samples/serverless-patterns": "b1955920ec67393d879035a900378cb98f0655ef",
+  "binbashar/le-tf-infra-aws": "f345ad290c92d166e2eb42200f81e0d038b959f6",
+  "cisagov/cool-accounts": "88c2d7c24a98318a317da93ca67d50a88e3e0bad",
+  "cisagov/cool-assessment-terraform": "095121863408083c6bb3142ca41af8fe54b88776",
+  "dwp/aws-analytical-env": "5ac71475853894ab11a4b3a2262f09922a6178f4",
+  "govuk-one-login/authentication-infrastructure": "7837b4c9779dfc635d7d5a6956c338028890f771",
+  "infrablocks/terraform-aws-encrypted-bucket": "41d884cf5826c0a52be67343dfa59434cf009345",
+  "mattermost/mattermost-cloud-monitoring": "ee7e8e715de7ee9f1a0d565334a476c85aaff31f",
+  "ministryofjustice/modernisation-platform": "25c9c63b6a3d7488ce2171836b0e1a962f675184",
+  "ministryofjustice/modernisation-platform-environments": "81accf508d2836ee85d65b2c6ecf086fdadd8045",
+  "navapbc/template-infra": "8b7bc3899c3a9ab1b3441330d72993cd34d21f70",
+  "openshift/managed-cluster-config": "cf82d60759645a7655a89552141216b014771866",
+  "philips-labs/terraform-aws-github-runner": "3355ae029d598d7baf096eebafd19bfd5429bbaa",
+  "primeharbor/aws-account-automation": "2668a0374bdc08ff2d8969599a74f181760f1dad",
+  "primeharbor/org-kickstart": "5295218a859befcf52c5953d671bd1333c0a74e9",
+  "schubergphilis/terraform-aws-mcaf-landing-zone": "f0baa6db37bfbb0f1c709b7cca014dfb562cb67f",
+  "schubergphilis/terraform-aws-mcaf-s3": "14351bac4f166c845f6aff005994793aee8880be",
+  "telia-oss/terraform-aws-iam": "06c1c594b3c7cb4edb839075346c996cb60a8cec",
+  "trussworks/terraform-aws-mfa": "30103fdeeb720abb836bd418e8bafd5909edc8aa",
+  "zoph-io/MAMIP": "7374b0d627757afbff2f333319a048193b977367"
+ },
+ "policies": [
+  {
+   "limit": "bucket_policy",
+   "source": "AWS",
+   "repository": "aws-samples/aws-security-reference-architecture-examples",
+   "file": "aws_sra_examples/solutions/cloudtrail/cloudtrail_org/templates/sra-cloudtrail-org-bucket.yaml",
+   "policy": "/Resources/rOrgTrailBucketPolicy/Properties/PolicyDocument",
+   "pattern": "cbe3b95e5c36",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "AWS",
+   "repository": "aws-samples/aws-security-reference-architecture-examples",
+   "file": "aws_sra_examples/solutions/common/common_prerequisites/templates/sra-common-prerequisites-staging-s3-bucket.yaml",
+   "policy": "/Resources/rSRAStagingS3BucketPolicy/Properties/PolicyDocument",
+   "pattern": "dab4aba32fdb",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "AWS",
+   "repository": "aws-samples/aws-security-reference-architecture-examples",
+   "file": "aws_sra_examples/solutions/config/config_conformance_pack_org/templates/sra-config-conformance-pack-org-delivery-bucket.yaml",
+   "policy": "/Resources/rConformancePackBucketPolicy/Properties/PolicyDocument",
+   "pattern": "dab4aba32fdb",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "AWS",
+   "repository": "aws-samples/aws-security-reference-architecture-examples",
+   "file": "aws_sra_examples/solutions/config/config_org/templates/sra-config-org-delivery-s3-bucket.yaml",
+   "policy": "/Resources/rConfigS3BucketPolicy/Properties/PolicyDocument",
+   "pattern": "b3ba128cd68a",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "AWS",
+   "repository": "aws-samples/aws-security-reference-architecture-examples",
+   "file": "aws_sra_examples/terraform/solutions/cloudtrail_org/s3/main.tf",
+   "policy": "aws_s3_bucket_policy.org_trail_bucket_policy",
+   "pattern": "cbe3b95e5c36",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "CMS (US)",
+   "repository": "Enterprise-CMCS/macpro-quickstart-serverless",
+   "file": "services/uploads/serverless.yml",
+   "policy": "/resources/Resources/AttachmentsBucketPolicy/Properties/PolicyDocument",
+   "pattern": "df9a9cd71ab7",
+   "group": "counted",
+   "read": "ExplicitlyDenied"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "dwp",
+   "repository": "dwp/aws-analytical-env",
+   "file": "terraform/modules/jupyter-s3-storage/iam.tf",
+   "policy": "jupyter_bucket_restrict_to_vpc",
+   "pattern": "1279d0e168d4",
+   "group": "counted",
+   "read": "ExplicitlyDenied"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "infrablocks",
+   "repository": "infrablocks/terraform-aws-encrypted-bucket",
+   "file": "examples/full/prerequisites.tf",
+   "policy": "additional_statement",
+   "pattern": "980d0a09f680",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "mattermost",
+   "repository": "mattermost/mattermost-cloud-monitoring",
+   "file": "aws/awat/awat_s3.tf",
+   "policy": "awat_bucket_policy",
+   "pattern": "6978fad67d24",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "mattermost",
+   "repository": "mattermost/mattermost-cloud-monitoring",
+   "file": "aws/loki/s3.tf",
+   "policy": "loki_bucket_developers_policy",
+   "pattern": "d638b23ce8b1",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "mattermost",
+   "repository": "mattermost/mattermost-cloud-monitoring",
+   "file": "aws/loki/s3.tf",
+   "policy": "loki_bucket_policy",
+   "pattern": "d638b23ce8b1",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "mattermost",
+   "repository": "mattermost/mattermost-cloud-monitoring",
+   "file": "aws/provisioner-users/state_bucket.tf",
+   "policy": "state_bucket_policy",
+   "pattern": "6978fad67d24",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "mattermost",
+   "repository": "mattermost/mattermost-cloud-monitoring",
+   "file": "aws/s3-data/main.tf",
+   "policy": "my_bucket_policy",
+   "pattern": "8b9dd4e9f768",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "mattermost",
+   "repository": "mattermost/mattermost-cloud-monitoring",
+   "file": "aws/tempo/tempo_s3.tf",
+   "policy": "tempo_bucket_policy",
+   "pattern": "6978fad67d24",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "ministryofjustice",
+   "repository": "ministryofjustice/modernisation-platform-environments",
+   "file": "terraform/environments/analytical-platform-ingestion/s3.tf",
+   "policy": "bold_egress_bucket_policy",
+   "pattern": "0c78feca2d63",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "ministryofjustice",
+   "repository": "ministryofjustice/modernisation-platform-environments",
+   "file": "terraform/environments/analytical-platform-ingestion/s3.tf",
+   "policy": "datasync_opg_policy",
+   "pattern": "0c78feca2d63",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "ministryofjustice",
+   "repository": "ministryofjustice/modernisation-platform-environments",
+   "file": "terraform/environments/analytical-platform-ingestion/s3.tf",
+   "policy": "laa_data_analysis_bucket_policy",
+   "pattern": "0c78feca2d63",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "ministryofjustice",
+   "repository": "ministryofjustice/modernisation-platform-environments",
+   "file": "terraform/environments/analytical-platform-ingestion/s3.tf",
+   "policy": "landing_bucket_policy",
+   "pattern": "0c78feca2d63",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "ministryofjustice",
+   "repository": "ministryofjustice/modernisation-platform-environments",
+   "file": "terraform/environments/analytical-platform-ingestion/s3.tf",
+   "policy": "processed_bucket_policy",
+   "pattern": "0c78feca2d63",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "ministryofjustice",
+   "repository": "ministryofjustice/modernisation-platform-environments",
+   "file": "terraform/environments/analytical-platform-ingestion/s3.tf",
+   "policy": "property_datahub_staging_egress",
+   "pattern": "0c78feca2d63",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "ministryofjustice",
+   "repository": "ministryofjustice/modernisation-platform-environments",
+   "file": "terraform/environments/analytical-platform-ingestion/s3.tf",
+   "policy": "quarantine_bucket_policy",
+   "pattern": "95fd4b248750",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "ministryofjustice",
+   "repository": "ministryofjustice/modernisation-platform-environments",
+   "file": "terraform/environments/analytical-platform-ingestion/s3.tf",
+   "policy": "shared_services_client_team_gov_29148_egress",
+   "pattern": "0c78feca2d63",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "ministryofjustice",
+   "repository": "ministryofjustice/modernisation-platform-environments",
+   "file": "terraform/environments/data-platform/iac/s3-buckets.tf",
+   "policy": "octo_s3_bucket_policy",
+   "pattern": "1dfac4d6d65e",
+   "group": "counted",
+   "read": "ExplicitlyDenied"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "ministryofjustice",
+   "repository": "ministryofjustice/modernisation-platform-environments",
+   "file": "terraform/environments/data-platform/iac/s3-buckets.tf",
+   "policy": "s3_bucket_policy",
+   "pattern": "1dfac4d6d65e",
+   "group": "counted",
+   "read": "ExplicitlyDenied"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "ministryofjustice",
+   "repository": "ministryofjustice/modernisation-platform-environments",
+   "file": "terraform/environments/data-platform/iac/s3-buckets.tf",
+   "policy": "s3_bucket_policy_dp_prod",
+   "pattern": "1dfac4d6d65e",
+   "group": "counted",
+   "read": "ExplicitlyDenied"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "ministryofjustice",
+   "repository": "ministryofjustice/modernisation-platform-environments",
+   "file": "terraform/environments/integration-hub-file-transfer/pull-from-presigned-url/s3.tf",
+   "policy": "pickup_age",
+   "pattern": "ca3e6bf68f4c",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "ministryofjustice",
+   "repository": "ministryofjustice/modernisation-platform-environments",
+   "file": "terraform/environments/integration-hub/iac/s3-buckets.tf",
+   "policy": "pagerduty_state_bucket",
+   "pattern": "f82999c066d6",
+   "group": "counted",
+   "read": "ExplicitlyDenied"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "navapbc",
+   "repository": "navapbc/template-infra",
+   "file": "infra/modules/storage/access_control.tf",
+   "policy": "storage",
+   "pattern": "dda451b4678a",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "bucket_policy",
+   "source": "schubergphilis",
+   "repository": "schubergphilis/terraform-aws-mcaf-s3",
+   "file": "main.tf",
+   "policy": "malware_protection_policy",
+   "pattern": "56078984d0cc",
+   "group": "counted",
+   "read": "ExplicitlyDenied"
+  },
+  {
+   "limit": "condition",
+   "source": "AWS",
+   "repository": "aws-samples/aws-secure-environment-accelerator",
+   "file": "reference-artifacts/Custom-Scripts/lza-upgrade/cloudformation/AcceleratorInstaller.template.json",
+   "policy": "/Resources/InstallerProjectRoleDefaultPolicyB8EC5C1F/Properties/PolicyDocument",
+   "pattern": "76783a81fc4d",
+   "group": "counted",
+   "read": "ImplicitlyDenied"
+  },
+  {
+   "limit": "condition",
+   "source": "AWS managed policies",
+   "repository": "zoph-io/MAMIP",
+   "file": "policies/AWSMcpServiceActionsFullAccess",
+   "policy": "/PolicyVersion/Document",
+   "pattern": "36b0c8479804",
+   "group": "counted",
+   "read": "ImplicitlyDenied"
+  },
+  {
+   "limit": "condition",
+   "source": "binbashar",
+   "repository": "binbashar/le-tf-infra-aws",
+   "file": "apps-devstg/global/base-identities/policies.tf",
+   "policy": "aws_iam_policy.deploy_master_access",
+   "pattern": "e3733e65f118",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "condition",
+   "source": "binbashar",
+   "repository": "binbashar/le-tf-infra-aws",
+   "file": "apps-prd/global/base-identities/policies.tf",
+   "policy": "aws_iam_policy.deploy_master_access",
+   "pattern": "b6b225e8a33d",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "condition",
+   "source": "binbashar",
+   "repository": "binbashar/le-tf-infra-aws",
+   "file": "data-science/global/base-identities/policies.tf",
+   "policy": "aws_iam_policy.deploy_master_access",
+   "pattern": "5cb14c034080",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "condition",
+   "source": "binbashar",
+   "repository": "binbashar/le-tf-infra-aws",
+   "file": "management/global/base-identities/role_policies.tf",
+   "policy": "aws_iam_policy.deploy_master_access",
+   "pattern": "f27b6a646a1a",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "condition",
+   "source": "binbashar",
+   "repository": "binbashar/le-tf-infra-aws",
+   "file": "management/global/sso/policies.tf",
+   "policy": "data_scientist",
+   "pattern": "fbb08828911d",
+   "group": "people",
+   "read": "Allowed"
+  },
+  {
+   "limit": "condition",
+   "source": "binbashar",
+   "repository": "binbashar/le-tf-infra-aws",
+   "file": "management/global/sso/policies.tf",
+   "policy": "devops",
+   "pattern": "8275db30149d",
+   "group": "people",
+   "read": "Allowed"
+  },
+  {
+   "limit": "condition",
+   "source": "binbashar",
+   "repository": "binbashar/le-tf-infra-aws",
+   "file": "security/global/base-identities/role_policies.tf",
+   "policy": "aws_iam_policy.deploy_master_access",
+   "pattern": "bb10395351df",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "condition",
+   "source": "binbashar",
+   "repository": "binbashar/le-tf-infra-aws",
+   "file": "shared/global/base-identities/policies.tf",
+   "policy": "aws_iam_policy.deploy_master_access",
+   "pattern": "2fc84a24f2cd",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "condition",
+   "source": "cisagov",
+   "repository": "cisagov/cool-assessment-terraform",
+   "file": "terraformer_policy.tf",
+   "policy": "terraformer_policy_doc",
+   "pattern": "669642b13c4b",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "deny_statement",
+   "source": "binbashar",
+   "repository": "binbashar/le-tf-infra-aws",
+   "file": "management/global/sso/policies.tf",
+   "policy": "deny_all_via_aws_mcp",
+   "pattern": "6a1a2a52c8ff",
+   "group": "people",
+   "read": "Allowed"
+  },
+  {
+   "limit": "deny_statement",
+   "source": "binbashar",
+   "repository": "binbashar/le-tf-infra-aws",
+   "file": "management/global/sso/policies.tf",
+   "policy": "deny_all_via_aws_mcp_except_partner_central_agents",
+   "pattern": "50b6ab51f59c",
+   "group": "people",
+   "read": "Allowed"
+  },
+  {
+   "limit": "deny_statement",
+   "source": "cisagov",
+   "repository": "cisagov/cool-accounts",
+   "file": "users/selfmanagedcredswithmfa_policy.tf",
+   "policy": "self_managed_creds_with_mfa",
+   "pattern": "7a2895e7a798",
+   "group": "people",
+   "read": "ExplicitlyDenied"
+  },
+  {
+   "limit": "deny_statement",
+   "source": "ministryofjustice",
+   "repository": "ministryofjustice/modernisation-platform",
+   "file": "terraform/environments/bootstrap/single-sign-on/policies.tf",
+   "policy": "instance-management-document",
+   "pattern": "5e094540e1c8",
+   "group": "people",
+   "read": "Allowed"
+  },
+  {
+   "limit": "deny_statement",
+   "source": "ministryofjustice",
+   "repository": "ministryofjustice/modernisation-platform",
+   "file": "terraform/modernisation-platform-account/iam.tf",
+   "policy": "modernisation_account_limited_read",
+   "pattern": "c0766cecab2a",
+   "group": "counted",
+   "read": "ExplicitlyDenied"
+  },
+  {
+   "limit": "deny_statement",
+   "source": "primeharbor",
+   "repository": "primeharbor/aws-account-automation",
+   "file": "cloudformation/IAM-ExpireUsers-Template.yaml",
+   "policy": "/Resources/ExpiredUsersGroup/Properties/Policies[0]/PolicyDocument",
+   "pattern": "46ab52baecdc",
+   "group": "people",
+   "read": "ExplicitlyDenied"
+  },
+  {
+   "limit": "deny_statement",
+   "source": "primeharbor",
+   "repository": "primeharbor/org-kickstart",
+   "file": "policies/DenyRootSCP.json",
+   "policy": "",
+   "pattern": "6c499c322f51",
+   "group": "other_layer",
+   "read": "Allowed"
+  },
+  {
+   "limit": "deny_statement",
+   "source": "primeharbor",
+   "repository": "primeharbor/org-kickstart",
+   "file": "policies/SuspendedAccountsPolicy.json.tftpl",
+   "policy": "",
+   "pattern": "634553445efa",
+   "group": "other_layer",
+   "read": "ExplicitlyDenied"
+  },
+  {
+   "limit": "deny_statement",
+   "source": "schubergphilis",
+   "repository": "schubergphilis/terraform-aws-mcaf-landing-zone",
+   "file": "files/organizations/deny_root_user.json",
+   "policy": "",
+   "pattern": "2170f377ba55",
+   "group": "other_layer",
+   "read": "Allowed"
+  },
+  {
+   "limit": "deny_statement",
+   "source": "schubergphilis",
+   "repository": "schubergphilis/terraform-aws-mcaf-landing-zone",
+   "file": "files/organizations/require_use_of_imdsv2.json",
+   "policy": "",
+   "pattern": "2b41886882fe",
+   "group": "other_layer",
+   "read": "Allowed"
+  },
+  {
+   "limit": "deny_statement",
+   "source": "telia-oss",
+   "repository": "telia-oss/terraform-aws-iam",
+   "file": "modules/user-policies/policies.tf",
+   "policy": "iam_self_management",
+   "pattern": "969c20d40302",
+   "group": "people",
+   "read": "Allowed"
+  },
+  {
+   "limit": "deny_statement",
+   "source": "trussworks",
+   "repository": "trussworks/terraform-aws-mfa",
+   "file": "main.tf",
+   "policy": "main",
+   "pattern": "6432173eabbe",
+   "group": "people",
+   "read": "ExplicitlyDenied"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "AWS",
+   "repository": "aws-samples/example-permissions-boundary",
+   "file": "README.md",
+   "policy": "",
+   "pattern": "814ec77c0dd9",
+   "group": "fragment",
+   "read": "ImplicitlyDenied"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "AWS",
+   "repository": "aws-samples/example-permissions-boundary",
+   "file": "README.md",
+   "policy": "",
+   "pattern": "a8954e69211e",
+   "group": "fragment",
+   "read": "ImplicitlyDenied"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "AWS",
+   "repository": "aws-samples/example-permissions-boundary",
+   "file": "cloudformation/MinifiedPermissionsBoundary-cfn.json",
+   "policy": "/Resources/MinifiedPermissionBoundary/Properties/PolicyDocument",
+   "pattern": "f6df107a71ae",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "AWS",
+   "repository": "aws-samples/example-permissions-boundary",
+   "file": "cloudformation/VerbosePermissionsBoundary-cfn.json",
+   "policy": "/Resources/VerbosePermissionBoundary/Properties/PolicyDocument",
+   "pattern": "fb1862cca1b3",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "AWS",
+   "repository": "aws-samples/serverless-patterns",
+   "file": "activemq-private-lambda/java/sam/ActiveMQAndClientEC2.yaml",
+   "policy": "/Resources/SamFunctionPermissionsBoundary/Properties/PolicyDocument",
+   "pattern": "41d40b3a8571",
+   "group": "counted",
+   "read": "ImplicitlyDenied"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "AWS",
+   "repository": "aws-samples/serverless-patterns",
+   "file": "documentdb-lambda/java/sam/DocumentDBAndMongoClientEC2.yaml",
+   "policy": "/Resources/SamFunctionPermissionsBoundary/Properties/PolicyDocument",
+   "pattern": "a7b4d9680592",
+   "group": "counted",
+   "read": "ImplicitlyDenied"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "AWS",
+   "repository": "aws-samples/serverless-patterns",
+   "file": "lambda-durable-patterns/java/sam/infrastructure/ec2-client-instance.yaml",
+   "policy": "/Resources/SamFunctionPermissionsBoundary/Properties/PolicyDocument",
+   "pattern": "82c6cb1879ee",
+   "group": "counted",
+   "read": "ImplicitlyDenied"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "AWS",
+   "repository": "aws-samples/serverless-patterns",
+   "file": "msk-lambda-iam/java/sam/MSKAndKafkaClientEC2.yaml",
+   "policy": "/Resources/SamFunctionPermissionsBoundary/Properties/PolicyDocument",
+   "pattern": "6b7b24ce5f5d",
+   "group": "counted",
+   "read": "ImplicitlyDenied"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "AWS",
+   "repository": "aws-samples/serverless-patterns",
+   "file": "msk-lambda-schema-avro/java/sam/MSKAndKafkaClientEC2.yaml",
+   "policy": "/Resources/SamFunctionPermissionsBoundary/Properties/PolicyDocument",
+   "pattern": "1127fc4dd28c",
+   "group": "counted",
+   "read": "ImplicitlyDenied"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "AWS managed policies",
+   "repository": "zoph-io/MAMIP",
+   "file": "policies/AWSCODAPermissionsBoundary",
+   "policy": "/PolicyVersion/Document",
+   "pattern": "2c9ac081d8a5",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "AWS managed policies",
+   "repository": "zoph-io/MAMIP",
+   "file": "policies/AWSQuickSetupCFGCPacksPermissionsBoundary",
+   "policy": "/PolicyVersion/Document",
+   "pattern": "3dd35d4bbce8",
+   "group": "counted",
+   "read": "ImplicitlyDenied"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "AWS managed policies",
+   "repository": "zoph-io/MAMIP",
+   "file": "policies/AWSQuickSetupDevOpsGuruPermissionsBoundary",
+   "policy": "/PolicyVersion/Document",
+   "pattern": "8a5d63b4be9b",
+   "group": "counted",
+   "read": "ImplicitlyDenied"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "AWS managed policies",
+   "repository": "zoph-io/MAMIP",
+   "file": "policies/AWSQuickSetupDistributorPermissionsBoundary",
+   "policy": "/PolicyVersion/Document",
+   "pattern": "7117101a1845",
+   "group": "counted",
+   "read": "ImplicitlyDenied"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "AWS managed policies",
+   "repository": "zoph-io/MAMIP",
+   "file": "policies/AWSQuickSetupPatchPolicyPermissionsBoundary",
+   "policy": "/PolicyVersion/Document",
+   "pattern": "25a1040104b2",
+   "group": "counted",
+   "read": "ImplicitlyDenied"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "AWS managed policies",
+   "repository": "zoph-io/MAMIP",
+   "file": "policies/AWSQuickSetupSSMHostMgmtPermissionsBoundary",
+   "policy": "/PolicyVersion/Document",
+   "pattern": "fa3ab604145e",
+   "group": "counted",
+   "read": "ImplicitlyDenied"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "AWS managed policies",
+   "repository": "zoph-io/MAMIP",
+   "file": "policies/AWSQuickSetupSchedulerPermissionsBoundary",
+   "policy": "/PolicyVersion/Document",
+   "pattern": "1c8b85b5a90b",
+   "group": "counted",
+   "read": "ImplicitlyDenied"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "AWS managed policies",
+   "repository": "zoph-io/MAMIP",
+   "file": "policies/AmazonBedrockStudioPermissionsBoundary",
+   "policy": "/PolicyVersion/Document",
+   "pattern": "085c792e9339",
+   "group": "counted",
+   "read": "ImplicitlyDenied"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "AWS managed policies",
+   "repository": "zoph-io/MAMIP",
+   "file": "policies/AmazonDataZoneEnvironmentRolePermissionsBoundary",
+   "policy": "/PolicyVersion/Document",
+   "pattern": "d097431cb793",
+   "group": "counted",
+   "read": "ImplicitlyDenied"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "AWS managed policies",
+   "repository": "zoph-io/MAMIP",
+   "file": "policies/AmazonDataZoneProjectDeploymentPermissionsBoundary",
+   "policy": "/PolicyVersion/Document",
+   "pattern": "1f9ff7f3003f",
+   "group": "counted",
+   "read": "ExplicitlyDenied"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "AWS managed policies",
+   "repository": "zoph-io/MAMIP",
+   "file": "policies/AmazonDataZoneProjectRolePermissionsBoundary",
+   "policy": "/PolicyVersion/Document",
+   "pattern": "5d063eae9806",
+   "group": "counted",
+   "read": "ImplicitlyDenied"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "AWS managed policies",
+   "repository": "zoph-io/MAMIP",
+   "file": "policies/AmazonDataZoneSageMakerEnvironmentRolePermissionsBoundary",
+   "policy": "/PolicyVersion/Document",
+   "pattern": "dbdd220b59e9",
+   "group": "counted",
+   "read": "ImplicitlyDenied"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "AWS managed policies",
+   "repository": "zoph-io/MAMIP",
+   "file": "policies/AmazonSecurityLakePermissionsBoundary",
+   "policy": "/PolicyVersion/Document",
+   "pattern": "7f301e9ddc9f",
+   "group": "counted",
+   "read": "ExplicitlyDenied"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "AWS managed policies",
+   "repository": "zoph-io/MAMIP",
+   "file": "policies/SageMakerStudioProjectUserRolePermissionsBoundary",
+   "policy": "/PolicyVersion/Document",
+   "pattern": "8fad5e87654a",
+   "group": "counted",
+   "read": "ImplicitlyDenied"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "CMS (US)",
+   "repository": "Enterprise-CMCS/macpro-mdct-mcr",
+   "file": "deployment/bootstrap-template.yaml",
+   "policy": "/Resources/CdkBoostrapPermissionsBoundaryPolicy/Properties/PolicyDocument",
+   "pattern": "d0b391c3cc29",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "GDS (UK)",
+   "repository": "govuk-one-login/authentication-infrastructure",
+   "file": "pruner/lambda-version-pruner.yml",
+   "policy": "/Resources/LambdaPrunerPermissionsBoundary/Properties/PolicyDocument",
+   "pattern": "9613e1ada7ca",
+   "group": "counted",
+   "read": "ImplicitlyDenied"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "binbashar",
+   "repository": "binbashar/le-tf-infra-aws",
+   "file": "apps-devstg/global/github-oidc-tofu-apply/boundary.tf",
+   "policy": "github_actions_opentofu_apply_boundary",
+   "pattern": "beede21d6254",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "binbashar",
+   "repository": "binbashar/le-tf-infra-aws",
+   "file": "shared/us-east-1/tools-github-selfhosted-runners --/modules/setup-iam-permissions/policies/boundary.json",
+   "policy": "",
+   "pattern": "a574ae191989",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "binbashar",
+   "repository": "binbashar/le-tf-infra-aws",
+   "file": "shared/us-east-1/tools-github-selfhosted-runners --/modules/setup-iam-permissions/policies/deploy-boundary.json",
+   "policy": "",
+   "pattern": "f2e1ed3f00db",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "cisagov",
+   "repository": "cisagov/cool-assessment-terraform",
+   "file": "terraformer_permissionsboundary.tf",
+   "policy": "terraformer_permissions_boundary_policy_doc",
+   "pattern": "a8f182c9d747",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "openshift",
+   "repository": "openshift/managed-cluster-config",
+   "file": "resources/sts/4.12/sts_installer_core_permission_boundary_policy.json",
+   "policy": "",
+   "pattern": "1b47c3c5d882",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "openshift",
+   "repository": "openshift/managed-cluster-config",
+   "file": "resources/sts/4.14/sts_installer_core_permission_boundary_policy.json",
+   "policy": "",
+   "pattern": "0752dc9abc1c",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "openshift",
+   "repository": "openshift/managed-cluster-config",
+   "file": "resources/sts/4.16/sts_installer_core_permission_boundary_policy.json",
+   "policy": "",
+   "pattern": "e566789e3fc0",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "openshift",
+   "repository": "openshift/managed-cluster-config",
+   "file": "resources/sts/5.0/sts_installer_core_permission_boundary_policy.json",
+   "policy": "",
+   "pattern": "4229fb3364d7",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "philips",
+   "repository": "philips-labs/terraform-aws-github-runner",
+   "file": "modules/setup-iam-permissions/policies/boundary.json",
+   "policy": "",
+   "pattern": "3dc1aa143aab",
+   "group": "counted",
+   "read": "Allowed"
+  },
+  {
+   "limit": "permissions_boundary",
+   "source": "philips",
+   "repository": "philips-labs/terraform-aws-github-runner",
+   "file": "modules/setup-iam-permissions/policies/deploy-boundary.json",
+   "policy": "",
+   "pattern": "8489b8136992",
+   "group": "counted",
+   "read": "Allowed"
+  }
+ ]
+}
