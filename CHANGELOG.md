@@ -32,6 +32,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ### Fixed
 
+- Checkov findings on `aws_iam_role_policy` and
+  `aws_s3_bucket_public_access_block` were tied to no resource. They now sit on
+  the role or the bucket their code refers to directly; on
+  `fixtures/leaky_data_lake_real` all 22 findings have a resource (11 before)
+  and 9 lie on the attack chain (0 before). The chain does not change. The
+  fingerprints of these findings do, because a fingerprint covers the resource:
+  code scanning shows them once as new. Checked by
+  `tests/test_checkov_parent_resource.py`.
 - Attack graph: a path was drawn where there was none. An explicit deny of the
   same access in the role's own policies now closes it, and a wildcard policy of
   another role with the same name in another account, or with "_" for "-", no

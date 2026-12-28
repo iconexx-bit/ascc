@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from ascc.schema.identity import RefScheme, Resolution, ResourceRef, resolve
@@ -40,6 +41,30 @@ UNCATEGORIZED_BY_DESIGN: frozenset[str] = frozenset(
     {"CKV2_AWS_61", "CKV2_AWS_62", "CKV_AWS_126", "CKV_AWS_135", "CKV_AWS_144", "CKV_AWS_21"}
 )
 
+# Settings of a role or a bucket that Terraform declares as resources of their
+# own, by the line that names the parent (CLAUDE.md, "Contracts"; runbook O93b).
+# Only types seen in real output, and only a direct reference: a literal, a
+# variable or a computed index does not say which resource it is.
+_INDEX = r"""(?:\[(?:\d+|"[^"\]]+")\])?"""
+_PARENT_REFERENCE: dict[str, re.Pattern[str]] = {
+    child: re.compile(rf"\s*{argument}\s*=\s*({parent}\.[\w-]+{_INDEX})\.(?:{names})\s*(?:#.*)?$")
+    for child, argument, parent, names in (
+        ("aws_iam_role_policy", "role", "aws_iam_role", "id|name"),
+        ("aws_s3_bucket_public_access_block", "bucket", "aws_s3_bucket", "id|bucket"),
+    )
+}
+
+
+def _parent_address(address: str, code_block: object) -> str | None:
+    """Terraform address of the one parent a child resource's code names."""
+    pattern = _PARENT_REFERENCE.get(address.split(".", 1)[0])
+    if pattern is None or not isinstance(code_block, list):
+        return None
+    lines = (row[-1] for row in code_block if isinstance(row, list) and row)
+    matches = (pattern.match(line) for line in lines if isinstance(line, str))
+    parents = {match[1] for match in matches if match}
+    return min(parents) if len(parents) == 1 else None
+
 
 class CheckovParser(ScannerParser):
     @property
@@ -68,6 +93,7 @@ class CheckovParser(ScannerParser):
         # address is then in resource (CLAUDE.md, Contracts).
         address = check.get("resource_address") or check.get("resource")
         if address:
+            address = _parent_address(address, check.get("code_block")) or address
             ref = ResourceRef(scheme=RefScheme.TERRAFORM, value=address, scanner=self.scanner_name)
             resolution = resolve(ref)
             if resolution is not None:
