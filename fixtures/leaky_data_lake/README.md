@@ -23,8 +23,9 @@ the output of a real scan.
 Trivy version 0.76.1. Every current parser reads it. Parsers that still stop on real output:
 none. Checkov's `null` severity is reported as unknown. Its
 `resource_address` is empty, so the Terraform address comes from `resource`:
-11 of 22 real Checkov findings resolve to a resource; the rest sit on
-Terraform types ASCC does not map yet, and the CLI counts them. The graph
+22 of 22 real Checkov findings resolve to a resource: 11 by their own address,
+and 11 on a role policy or a public access block by the role or bucket their
+code names. The CLI counts findings that resolve to none. The graph
 reads both layouts: on the real output it finds one chain, security group ->
 instance -> role -> bucket, 3 hops, confidence 0.6; the role's `*/*` inline
 policy draws 2 `can_access` edges, one per bucket node, an upper bound on
