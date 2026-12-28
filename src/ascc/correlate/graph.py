@@ -54,6 +54,9 @@ EDGE_CONFIDENCE: Mapping[str, float] = MappingProxyType(
         "policy_wildcard": 1.0,
     }
 )
+# Factor for a can_access edge next to a limit that was found and not evaluated:
+# how often a read still works there (docs/evidence/edge-confidence.md).
+LIMITED_ACCESS_CONFIDENCE = 0.6
 # Layers that can deny access. An edge lists those the run did not carry.
 DENY_LAYERS: tuple[str, ...] = ("bucket_policy", "permissions_boundary", "rcp", "scp")
 TARGET_TAG = "DataClassification"
@@ -380,6 +383,7 @@ def _can_access(
             principal.scanner,
             access.evidence,
             tuple(properties),
+            LIMITED_ACCESS_CONFIDENCE if limits else 1.0,
         )
 
 
@@ -391,13 +395,14 @@ def _edge(
     scanner: str,
     evidence: str,
     properties: tuple[tuple[str, object], ...] = (),
+    factor: float = 1.0,
 ) -> Edge:
     return Edge(
         src=src.key,
         dst=dst.key,
         kind=kind,
         method=method,
-        confidence=EDGE_CONFIDENCE[method],
+        confidence=EDGE_CONFIDENCE[method] * factor,
         source=scanner,
         evidence=evidence,
         properties=properties,

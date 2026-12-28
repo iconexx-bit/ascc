@@ -1,0 +1,340 @@
+{
+ "schema": "ascc-edge-confidence-aws/v1",
+ "date": "2026-12-28",
+ "call": "iam:SimulateCustomPolicy, s3:GetObject",
+ "script_sha256": "e804c86a006c31d93e054289f9c93819ab4a0ef7f3623de0790e690f3dbeb805",
+ "result": "AWS-CHECK-OK same=15 of 15 errors=0",
+ "cases": [
+  {
+   "name": "allow all",
+   "role": [
+    {
+     "Effect": "Allow",
+     "Action": "*",
+     "Resource": "*"
+    }
+   ],
+   "context": {},
+   "aws": "allowed"
+  },
+  {
+   "name": "deny of deletes",
+   "role": [
+    {
+     "Effect": "Allow",
+     "Action": "*",
+     "Resource": "*"
+    },
+    {
+     "Effect": "Deny",
+     "Action": "s3:DeleteObject",
+     "Resource": "*"
+    }
+   ],
+   "context": {},
+   "aws": "allowed"
+  },
+  {
+   "name": "https only, over https",
+   "role": [
+    {
+     "Effect": "Allow",
+     "Action": "*",
+     "Resource": "*"
+    },
+    {
+     "Effect": "Deny",
+     "Action": "s3:*",
+     "Resource": "*",
+     "Condition": {
+      "Bool": {
+       "aws:SecureTransport": "false"
+      }
+     }
+    }
+   ],
+   "context": {
+    "aws:SecureTransport": "true"
+   },
+   "aws": "allowed"
+  },
+  {
+   "name": "https only, over http",
+   "role": [
+    {
+     "Effect": "Allow",
+     "Action": "*",
+     "Resource": "*"
+    },
+    {
+     "Effect": "Deny",
+     "Action": "s3:*",
+     "Resource": "*",
+     "Condition": {
+      "Bool": {
+       "aws:SecureTransport": "false"
+      }
+     }
+    }
+   ],
+   "context": {
+    "aws:SecureTransport": "false"
+   },
+   "aws": "explicitDeny"
+  },
+  {
+   "name": "tls 1.2 or newer, over 1.3",
+   "role": [
+    {
+     "Effect": "Allow",
+     "Action": "*",
+     "Resource": "*"
+    },
+    {
+     "Effect": "Deny",
+     "Action": "s3:*",
+     "Resource": "*",
+     "Condition": {
+      "NumericLessThan": {
+       "s3:TlsVersion": "1.2"
+      }
+     }
+    }
+   ],
+   "context": {
+    "s3:TlsVersion": "1.3"
+   },
+   "aws": "allowed"
+  },
+  {
+   "name": "deny of reads",
+   "role": [
+    {
+     "Effect": "Allow",
+     "Action": "*",
+     "Resource": "*"
+    },
+    {
+     "Effect": "Deny",
+     "Action": "s3:GetObject",
+     "Resource": "*"
+    }
+   ],
+   "context": {},
+   "aws": "explicitDeny"
+  },
+  {
+   "name": "deny of all but iam",
+   "role": [
+    {
+     "Effect": "Allow",
+     "Action": "*",
+     "Resource": "*"
+    },
+    {
+     "Effect": "Deny",
+     "NotAction": [
+      "iam:*"
+     ],
+     "Resource": "*"
+    }
+   ],
+   "context": {},
+   "aws": "explicitDeny"
+  },
+  {
+   "name": "deny without mfa, key absent",
+   "role": [
+    {
+     "Effect": "Allow",
+     "Action": "*",
+     "Resource": "*"
+    },
+    {
+     "Effect": "Deny",
+     "NotAction": [
+      "iam:*"
+     ],
+     "Resource": "*",
+     "Condition": {
+      "BoolIfExists": {
+       "aws:MultiFactorAuthPresent": "false"
+      }
+     }
+    }
+   ],
+   "context": {},
+   "aws": "explicitDeny"
+  },
+  {
+   "name": "allow only via cloudformation, key absent",
+   "role": [
+    {
+     "Effect": "Allow",
+     "Action": "*",
+     "Resource": "*",
+     "Condition": {
+      "ForAnyValue:StringEquals": {
+       "aws:CalledVia": [
+        "cloudformation.amazonaws.com"
+       ]
+      }
+     }
+    }
+   ],
+   "context": {},
+   "aws": "implicitDeny"
+  },
+  {
+   "name": "boundary with s3",
+   "role": [
+    {
+     "Effect": "Allow",
+     "Action": "*",
+     "Resource": "*"
+    }
+   ],
+   "boundary": [
+    {
+     "Effect": "Allow",
+     "Action": [
+      "ec2:*",
+      "s3:*"
+     ],
+     "Resource": "*"
+    }
+   ],
+   "context": {},
+   "aws": "allowed"
+  },
+  {
+   "name": "boundary without s3",
+   "role": [
+    {
+     "Effect": "Allow",
+     "Action": "*",
+     "Resource": "*"
+    }
+   ],
+   "boundary": [
+    {
+     "Effect": "Allow",
+     "Action": "logs:*",
+     "Resource": "*"
+    }
+   ],
+   "context": {},
+   "aws": "implicitDeny"
+  },
+  {
+   "name": "boundary that denies s3",
+   "role": [
+    {
+     "Effect": "Allow",
+     "Action": "*",
+     "Resource": "*"
+    }
+   ],
+   "boundary": [
+    {
+     "Effect": "Allow",
+     "Action": "*",
+     "Resource": "*"
+    },
+    {
+     "Effect": "Deny",
+     "Action": "s3:*",
+     "Resource": "*"
+    }
+   ],
+   "context": {},
+   "aws": "explicitDeny"
+  },
+  {
+   "name": "bucket: endpoint only, key absent",
+   "role": [
+    {
+     "Effect": "Allow",
+     "Action": "*",
+     "Resource": "*"
+    }
+   ],
+   "bucket": [
+    {
+     "Effect": "Deny",
+     "Action": "s3:*",
+     "Resource": [
+      "arn:aws:s3:::example-datalake",
+      "arn:aws:s3:::example-datalake/*"
+     ],
+     "Principal": "*",
+     "Condition": {
+      "StringNotEquals": {
+       "aws:SourceVpce": "vpce-0123456789abcdef0"
+      }
+     }
+    }
+   ],
+   "context": {},
+   "aws": "explicitDeny"
+  },
+  {
+   "name": "bucket: own organisation, member",
+   "role": [
+    {
+     "Effect": "Allow",
+     "Action": "*",
+     "Resource": "*"
+    }
+   ],
+   "bucket": [
+    {
+     "Effect": "Deny",
+     "Action": "s3:*",
+     "Resource": [
+      "arn:aws:s3:::example-datalake",
+      "arn:aws:s3:::example-datalake/*"
+     ],
+     "Principal": "*",
+     "Condition": {
+      "StringNotEquals": {
+       "aws:PrincipalOrgID": "o-exampleorg1"
+      }
+     }
+    }
+   ],
+   "context": {
+    "aws:PrincipalOrgID": "o-exampleorg1"
+   },
+   "aws": "allowed"
+  },
+  {
+   "name": "bucket: infected objects, no tag",
+   "role": [
+    {
+     "Effect": "Allow",
+     "Action": "*",
+     "Resource": "*"
+    }
+   ],
+   "bucket": [
+    {
+     "Effect": "Deny",
+     "Action": "s3:*",
+     "Resource": [
+      "arn:aws:s3:::example-datalake",
+      "arn:aws:s3:::example-datalake/*"
+     ],
+     "Principal": "*",
+     "Condition": {
+      "StringEquals": {
+       "s3:ExistingObjectTag/scan": "infected"
+      }
+     }
+    }
+   ],
+   "context": {},
+   "aws": "allowed"
+  }
+ ]
+}

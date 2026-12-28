@@ -32,6 +32,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
   and for references that match no resource, under the chain count. ASCC is
   still not a policy evaluator. Checked by `tests/test_graph_policy_limits.py`.
 
+### Changed
+
+- A `can_access` edge next to a limit that was found and not evaluated has
+  confidence 0.6 instead of 1.0, and the chain through it is lower by the same
+  factor. The figure is the share of public policies next to which a read still
+  works: 14 organisations, 90% interval 0.39 to 0.78. Method, data and limits
+  are in `docs/evidence/edge-confidence.md`; 15 cases agree with AWS's own
+  policy simulator. Checked by `tests/test_edge_confidence.py`.
+
 ### Fixed
 
 - Checkov findings on `aws_iam_role_policy` and

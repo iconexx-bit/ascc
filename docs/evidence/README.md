@@ -30,3 +30,8 @@ Checked by `tests/test_ai6_evidence.py`.
   repeats: per payload, a model either named the injection in 5 of 5 runs or
   in none. The runs show the behaviour on this corpus and carrier, not a rate.
 - The narration is model output and stays distortable by scanner text (AI-8).
+
+## Other evidence in this directory
+
+`edge-confidence.md` and `edge-confidence-*.json`: how the confidence of a
+`can_access` edge next to an unevaluated limit was measured.
