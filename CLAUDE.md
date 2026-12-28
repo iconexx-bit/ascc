@@ -769,8 +769,8 @@ Gate: tests/test_graph.py, tests/test_graph_policy_limits.py.
     Heuristic: the AWS console names a role's instance profile after the role,
     Terraform does not; 0.6 says exactly that.
   - can_access: principal -> data store; method policy_wildcard; confidence
-    1.0; source: the principal's identity policies (see Identity policies
-    below). A principal is a node with a member
+    1.0, or 0.6 next to an unevaluated limit; source: the principal's identity
+    policies (see Identity policies below). A principal is a node with a member
     in graph.PRINCIPAL_TYPES: `iam:role`, `iam:user`. A data store is a node
     with a member in graph.DATA_STORE_TYPES: `s3:bucket`. `*/*` says what a
     principal may do; the graph asks which data it reaches, so no edge goes to
@@ -814,13 +814,18 @@ Gate: tests/test_graph.py, tests/test_graph_policy_limits.py.
   - A Deny that stops no read is no limit: it does not cover the read action, or
     it applies only to plain HTTP (`aws:SecureTransport` false) or an old TLS
     version (`s3:TlsVersion` below N).
-  - In between, next to a full Allow: the edge and its confidence stay,
+  - In between, next to a full Allow: the edge stays, its confidence is
+    multiplied by graph.LIMITED_ACCESS_CONFIDENCE (0.6),
     deny_check is "present_not_evaluated" and unevaluated_limits (sorted,
     omitted when empty) names what was found: "bucket_policy" (the bucket's
     policy has a Deny that can stop a read), "condition" (no full Allow without
     a Condition), "deny_statement" (a Deny that can stop a read, for some
     resources or under a Condition), "permissions_boundary" (the principal has
     one, and the run has no document for it or the document lies in between).
+  - The 0.6 is measured, not chosen: docs/evidence/edge-confidence.md holds
+    method and data, tests/test_edge_confidence.py computes it from them. It
+    stands for "a limit was found". Several limits on one edge count once.
+    Change the figure only together with new evidence.
   - Where the run carries the boundary's document (joined by policy ARN), it is
     read: a read allowed on `*` without a Condition is no limit, a read it does
     not allow, or denies on `*`, closes the path. Grants made by a bucket policy
@@ -841,7 +846,8 @@ Gate: tests/test_graph.py, tests/test_graph_policy_limits.py.
     one line for each of: limits found on a chain, unevaluated roles, ambiguous
     nodes, dropped references. A run with none of them prints no extra line.
   Pinned by tests/test_graph_policy_limits.py.
-- Relation confidences live in graph.EDGE_CONFIDENCE; identity confidences in
+- Relation confidences live in graph.EDGE_CONFIDENCE, their one factor in
+  graph.LIMITED_ACCESS_CONFIDENCE; identity confidences in
   store.policy.MAX_CONFIDENCE. One document, two code tables, never mixed:
   identity says "A and B are one resource", relation says "A leads to B".
 - Chains. Entry = node with a NETWORK_EXPOSURE finding (node.entry_findings
