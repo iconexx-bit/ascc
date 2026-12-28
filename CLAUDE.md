@@ -807,14 +807,24 @@ Gate: tests/test_graph.py, tests/test_graph_policy_limits.py.
     name the policies whose documents the run does not carry (Prowler reports
     a policy only in a failed check). An empty list is taken as none.
   - Full: Action `*`, `*:*` or `<service>:*` (any case, alone or in a list) and
-    Resource `*`. A full Allow draws the edge. A full Deny without a Condition,
-    in any policy of the principal, wins: no edge.
+    Resource `*`. A full Allow draws the edge. can_access means that the
+    principal can read the data (`s3:GetObject`, policies.READ_ACTION), so a Deny
+    is judged by that action: one that covers it on Resource `*` without a
+    Condition, in any policy of the principal, wins: no edge.
+  - A Deny that stops no read is no limit: it does not cover the read action, or
+    it applies only to plain HTTP (`aws:SecureTransport` false) or an old TLS
+    version (`s3:TlsVersion` below N).
   - In between, next to a full Allow: the edge and its confidence stay,
     deny_check is "present_not_evaluated" and unevaluated_limits (sorted,
     omitted when empty) names what was found: "bucket_policy" (the bucket's
-    policy has a Deny), "condition" (no full Allow without a Condition),
-    "deny_statement" (a Deny that touches the service and is not full),
-    "permissions_boundary" (the principal has one).
+    policy has a Deny that can stop a read), "condition" (no full Allow without
+    a Condition), "deny_statement" (a Deny that can stop a read, for some
+    resources or under a Condition), "permissions_boundary" (the principal has
+    one, and the run has no document for it or the document lies in between).
+  - Where the run carries the boundary's document (joined by policy ARN), it is
+    read: a read allowed on `*` without a Condition is no limit, a read it does
+    not allow, or denies on `*`, closes the path. Grants made by a bucket policy
+    itself are not read.
   - A layer the run carries is not listed as unobserved. Prowler 5.46 writes a
     bucket policy as {} when there is none and null when the call failed, so {}
     is read. It writes a role's permissions_boundary as null in both cases, so

@@ -38,6 +38,9 @@ BUCKET_ARN = f"arn:aws:s3:::datalake-raw-{ACCOUNT}"
 ADMIN_ARN = "arn:aws:iam::aws:policy/AdministratorAccess"
 SSM_ARN = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 FULL = {"Effect": "Allow", "Action": "*", "Resource": "*"}
+BOUNDARY_ARN = f"arn:aws:iam::{ACCOUNT}:policy/etl-boundary"
+OUTSIDE_ENDPOINT = {"StringNotEquals": {"aws:SourceVpce": "vpce-0123456789abcdef0"}}
+PLAIN_HTTP = {"Bool": {"aws:SecureTransport": "false"}}
 
 
 def _entries() -> list[dict]:
@@ -213,12 +216,30 @@ def test_an_unconditional_allow_next_to_a_condition_is_no_limit(tmp_path: Path) 
 @pytest.mark.parametrize(
     "deny",
     [
-        {"Action": "s3:DeleteObject", "Resource": "*"},
+        {"Action": "s3:GetObject", "Resource": f"{BUCKET_ARN}/private/*"},
         {"Action": "s3:*", "Resource": "arn:aws:s3:::somewhere-else"},
-        {"Action": "*", "Resource": "*", "Condition": {"Bool": {"aws:SecureTransport": "false"}}},
-        {"NotAction": "sts:*", "Resource": "*"},
+        {"Action": "*", "Resource": "*", "Condition": OUTSIDE_ENDPOINT},
+        {"NotAction": "sts:*", "Resource": "*", "Condition": OUTSIDE_ENDPOINT},
+        *(
+            {"Action": "s3:*", "Resource": "*", "Condition": condition}
+            for condition in (
+                {"Bool": {"aws:SecureTransport": "true"}},
+                {"Null": {"aws:SecureTransport": "false"}},
+                {"NumericGreaterThanEquals": {"s3:TlsVersion": "1.2"}},
+                {"NumericLessThan": {"s3:TlsVersion": "2.0"}},
+            )
+        ),
     ],
-    ids=["one-action", "one-bucket", "conditional", "not-action"],
+    ids=[
+        "one-prefix",
+        "one-bucket",
+        "conditional",
+        "not-action",
+        "https",
+        "transport-key-present",
+        "new-tls",
+        "every-tls",
+    ],
 )
 def test_a_partial_deny_is_named(deny: dict, tmp_path: Path) -> None:
     edge = _access(_policy(FULL, {"Effect": "Deny", **deny}), tmp_path)
@@ -241,6 +262,136 @@ def test_a_bucket_policy_without_a_deny_is_no_limit(tmp_path: Path) -> None:
     allow = {"Effect": "Allow", "Principal": "*", "Action": "s3:GetObject", "Resource": "*"}
     edge = _access(_bucket({"Version": "2012-10-17", "Statement": allow}), tmp_path)
     assert _limits(edge) == ("not_observed", None)
+
+
+# --- A Deny that does not stop a read is no limit -------------------------------
+
+HARMLESS_DENIES = {
+    "delete": {"Action": ["s3:DeleteObject", "s3:DeleteBucket"]},
+    "unencrypted-upload": {
+        "Action": "s3:PutObject",
+        "Condition": {"Null": {"s3:x-amz-server-side-encryption": "true"}},
+    },
+    "plain-http": {"Action": "s3:*", "Condition": PLAIN_HTTP},
+    "plain-http-json-boolean": {
+        "Action": "s3:*",
+        "Condition": {"BoolIfExists": {"aws:SecureTransport": [False]}},
+    },
+    "old-tls": {"Action": "s3:*", "Condition": {"NumericLessThan": {"s3:TlsVersion": "1.2"}}},
+    "plain-http-and-more": {"Action": "s3:*", "Condition": {**PLAIN_HTTP, **OUTSIDE_ENDPOINT}},
+}
+
+
+@pytest.mark.parametrize("deny", HARMLESS_DENIES.values(), ids=HARMLESS_DENIES)
+def test_a_role_deny_that_stops_no_read_is_no_limit(deny: dict, tmp_path: Path) -> None:
+    edge = _access(_policy(FULL, {"Effect": "Deny", "Resource": "*", **deny}), tmp_path)
+    assert _limits(edge) == ("not_observed", None)
+
+
+@pytest.mark.parametrize("deny", HARMLESS_DENIES.values(), ids=HARMLESS_DENIES)
+def test_a_bucket_deny_that_stops_no_read_is_no_limit(deny: dict, tmp_path: Path) -> None:
+    """The usual one asks for HTTPS or for encrypted uploads."""
+    statement = {"Effect": "Deny", "Principal": "*", "Resource": f"{BUCKET_ARN}/*", **deny}
+    edge = _access(_bucket({"Version": "2012-10-17", "Statement": [statement]}), tmp_path)
+    assert _limits(edge) == ("not_observed", None)
+
+
+@pytest.mark.parametrize(
+    "deny",
+    [{"Action": "s3:GetObject"}, {"Action": ["iam:*", "s3:Get*"]}, {"NotAction": "sts:*"}],
+    ids=["get-object", "get-wildcard", "not-action"],
+)
+def test_an_unconditional_deny_of_reads_draws_no_edge(deny: dict, tmp_path: Path) -> None:
+    entries = _policy(FULL, {"Effect": "Deny", "Resource": "*", **deny})
+    assert _chains(entries, tmp_path) == ()
+
+
+# --- A boundary whose document the run carries ----------------------------------
+
+
+def _with_boundary(*statements: dict, entries: list[dict] | None = None) -> list[dict]:
+    """The role has a boundary, and a finding on that policy carries its document."""
+    boundary = {"PermissionsBoundaryType": "Policy", "PermissionsBoundaryArn": BOUNDARY_ARN}
+    entries = _role(_entries() if entries is None else entries, permissions_boundary=boundary)
+    [record] = [e for e in entries if any(r["uid"] == ADMIN_ARN for r in e["resources"])]
+    record = copy.deepcopy(record)
+    for resource, metadata in _resources([record]):
+        resource["uid"] = metadata["arn"] = BOUNDARY_ARN
+        metadata["type"] = "Custom"
+        metadata["document"] = {"Version": "2012-10-17", "Statement": list(statements)}
+    return [*entries, record]
+
+
+@pytest.mark.parametrize(
+    "allow",
+    [
+        {"Action": "*"},
+        {"Action": ["ec2:*", "s3:*"]},
+        {"Action": "s3:GetObject"},
+        {"NotAction": "iam:*"},
+    ],
+    ids=["everything", "service", "read", "not-action"],
+)
+def test_a_boundary_that_allows_reads_is_no_limit(allow: dict, tmp_path: Path) -> None:
+    edge = _access(_with_boundary({"Effect": "Allow", "Resource": "*", **allow}), tmp_path)
+    assert _limits(edge) == ("not_observed", None)
+    assert "permissions_boundary" not in dict(edge.properties)["unobserved_layers"]
+
+
+@pytest.mark.parametrize(
+    ("boundary", "limits"),
+    [
+        (
+            {"PermissionsBoundaryArn": "arn:aws:iam::aws:policy/AdministratorAccess"},
+            ("not_observed", None),
+        ),
+        (
+            {"PermissionsBoundaryType": "Policy"},
+            ("present_not_evaluated", ("permissions_boundary",)),
+        ),
+    ],
+    ids=["administrator-access", "no-arn"],
+)
+def test_a_boundary_is_known_by_its_arn(boundary: dict, limits: tuple, tmp_path: Path) -> None:
+    """The run carries no document of AdministratorAccess."""
+    entries = [e for e in _entries() if all(r["uid"] != ADMIN_ARN for r in e["resources"])]
+    edge = _access(_role(entries, permissions_boundary=boundary), tmp_path)
+    assert _limits(edge) == limits
+
+
+@pytest.mark.parametrize(
+    "statements",
+    [
+        [{"Effect": "Allow", "Action": ["ssm:*", "logs:*"], "Resource": "*"}],
+        [{"Effect": "Allow", "Action": "s3:ListAllMyBuckets", "Resource": "*"}],
+        [FULL, {"Effect": "Deny", "Action": "s3:*", "Resource": "*"}],
+    ],
+    ids=["other-services", "no-read", "deny"],
+)
+def test_a_boundary_without_reads_draws_no_edge(statements: list[dict], tmp_path: Path) -> None:
+    graph = _graph(_with_boundary(*statements), tmp_path)
+    assert (find_chains(graph), graph.unevaluated_roles) == ((), 0)
+
+
+@pytest.mark.parametrize(
+    "statements",
+    [
+        [{"Effect": "Allow", "Action": "s3:*", "Resource": "arn:aws:s3:::etl-*"}],
+        [{**FULL, "Condition": {"StringEquals": {"aws:RequestedRegion": "us-east-2"}}}],
+        [FULL, {"Effect": "Deny", "Action": "s3:*", "Resource": f"{BUCKET_ARN}/*"}],
+    ],
+    ids=["scoped", "conditional", "partial-deny"],
+)
+def test_a_boundary_in_between_is_named(statements: list[dict], tmp_path: Path) -> None:
+    edge = _access(_with_boundary(*statements), tmp_path)
+    assert _limits(edge) == ("present_not_evaluated", ("permissions_boundary",))
+
+
+def test_a_closed_boundary_settles_a_policy_in_between(tmp_path: Path) -> None:
+    """`s3:Get*` alone is counted as not evaluated; behind this boundary it is settled."""
+    logs_only = {"Effect": "Allow", "Action": "logs:*", "Resource": "*"}
+    entries = _with_boundary(logs_only, entries=_policy({**FULL, "Action": "s3:Get*"}))
+    assert _graph(entries, tmp_path).unevaluated_roles == 0
 
 
 # --- Layers the run did carry are not called unobserved -----------------------
@@ -432,6 +583,18 @@ def test_cli_names_references_that_match_nothing(tmp_path: Path) -> None:
     assert f"References that match no resource: {dropped}" in _cli(entries, tmp_path)
 
 
+def test_cli_adds_no_line_for_a_bucket_that_only_asks_for_https(tmp_path: Path) -> None:
+    deny = {"Effect": "Deny", "Principal": "*", "Action": "s3:*", "Resource": "*"}
+    out = _cli(_bucket({"Statement": [{**deny, "Condition": PLAIN_HTTP}]}), tmp_path)
+    assert out.rstrip().endswith("Attack chains: 1 (longest 3 hops, confidence 0.6)")
+
+
+def test_every_data_store_service_has_a_read_action() -> None:
+    from ascc.correlate.policies import DATA_STORE_TYPES, READ_ACTION
+
+    assert set(READ_ACTION) == {service for service, _ in DATA_STORE_TYPES}
+
+
 def test_cli_adds_no_line_to_a_clean_run(tmp_path: Path) -> None:
     out = _cli(_entries(), tmp_path)
     assert out.rstrip().endswith("Attack chains: 1 (longest 3 hops, confidence 0.6)")
@@ -445,5 +608,7 @@ def test_contract_is_written_down() -> None:
         "graph_stats.unevaluated_roles",
         "graph_stats.ambiguous_principals",
         "null stays unobserved",
+        "A Deny that stops no read is no limit",
+        "the boundary's document",
     ):
         assert claim in text, claim

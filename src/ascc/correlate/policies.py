@@ -29,6 +29,10 @@ if TYPE_CHECKING:
 DATA_STORE_TYPES: frozenset[tuple[str, str]] = frozenset({("s3", "bucket")})
 PRINCIPAL_TYPES: frozenset[tuple[str, str]] = frozenset({("iam", "role"), ("iam", "user")})
 _STORE_SERVICES: tuple[str, ...] = tuple(sorted({service for service, _ in DATA_STORE_TYPES}))
+# can_access says that the principal can read the data: a Deny counts only when
+# it can stop this action.
+READ_ACTION: dict[str, str] = {"s3": "s3:getobject"}
+_TLS_VERSIONS = frozenset({"1.0", "1.1", "1.2", "1.3"})
 
 FULL, DENIED, UNEVALUATED, NO_ACCESS = "full", "denied", "unevaluated", "none"
 _ALLOW_ALL = {"Statement": [{"Effect": "Allow", "Action": "*", "Resource": "*"}]}
@@ -47,7 +51,7 @@ class Principal:
     inline: dict[str, list[dict]] = field(default_factory=dict)
     attached: set[str] = field(default_factory=set)
     listed: bool = False  # the record that names all its policies was read
-    boundary: bool = False
+    boundary: str | None = None  # ARN of its permissions boundary; "" when not given
     assumed: bool = False  # an instance profile of its account carries its name
 
 
@@ -59,6 +63,7 @@ class Access:
     evidence: str = ""
     limits: frozenset[str] = frozenset()
     unread: bool = False  # a policy is known by name only
+    boundary_read: bool = False  # the boundary's document was read and stops nothing
 
 
 @dataclass(slots=True)
@@ -164,8 +169,9 @@ def _read_principal(principal: Principal, data: dict, metadata: dict) -> None:
         for name in names:
             principal.inline.setdefault(str(name), [])
         principal.attached.update(str(p.get("PolicyArn")) for p in attached if isinstance(p, dict))
-    if isinstance(metadata.get("permissions_boundary"), dict):
-        principal.boundary = True
+    boundary = metadata.get("permissions_boundary")
+    if isinstance(boundary, dict):
+        principal.boundary = str(boundary.get("PermissionsBoundaryArn") or "")
 
 
 def statements_of(document: dict) -> list[dict]:
@@ -195,6 +201,45 @@ def _touches(statement: dict, service: str) -> bool:
     return any(fnmatchcase(service, action.lower().split(":")[0]) for action in actions)
 
 
+def _reads(statement: dict, service: str) -> bool:
+    """The statement covers reading data, its Resource and Condition aside."""
+    read = READ_ACTION[service]
+    if "NotAction" in statement:
+        excluded = _strings(statement["NotAction"])
+        return not any(fnmatchcase(read, action.lower()) for action in excluded)
+    return any(fnmatchcase(read, action.lower()) for action in _strings(statement.get("Action")))
+
+
+def _needs_weak_transport(statement: dict) -> bool:
+    """The statement applies only to plain HTTP or an old TLS version. Tests in
+    one Condition are joined by AND, so one such test is enough."""
+    condition = statement.get("Condition")
+    for operator, tests in condition.items() if isinstance(condition, dict) else ():
+        name = operator.lower().removesuffix("ifexists")
+        for key, value in tests.items() if isinstance(tests, dict) else ():
+            values = {str(v).lower() for v in (value if isinstance(value, list) else [value])}
+            if (name, key.lower()) == ("bool", "aws:securetransport") and values == {"false"}:
+                return True
+            if (name, key.lower()) == ("numericlessthan", "s3:tlsversion") and (
+                values <= _TLS_VERSIONS
+            ):
+                return True
+    return False
+
+
+def stops_read(statement: dict, service: str) -> bool:
+    """A Deny that can stop a read over HTTPS."""
+    return (
+        statement.get("Effect") == "Deny"
+        and _reads(statement, service)
+        and not _needs_weak_transport(statement)
+    )
+
+
+def _always(statement: dict) -> bool:
+    return "*" in _strings(statement.get("Resource")) and not statement.get("Condition")
+
+
 def allows_all(document: dict) -> bool:
     """An Allow statement with Action "*" and Resource "*"."""
     return any(s.get("Effect") == "Allow" and _is_full(s, "*") for s in statements_of(document))
@@ -208,8 +253,25 @@ def _documents(
     for _, documents in sorted(principal.inline.items()):
         yield "inline_policy", documents
     for arn in sorted(principal.attached):
-        admin = arn.endswith(":iam::aws:policy/AdministratorAccess")
-        yield f"attached_policy={arn}", [_ALLOW_ALL] if admin else managed.get(arn, [])
+        yield f"attached_policy={arn}", _managed_documents(arn, managed)
+
+
+def _managed_documents(arn: str, managed: Mapping[str, list[dict]]) -> list[dict]:
+    admin = arn.endswith(":iam::aws:policy/AdministratorAccess")
+    return [_ALLOW_ALL] if admin else managed.get(arn, [])
+
+
+def _boundary(documents: list[dict], service: str) -> str:
+    """What a permissions boundary leaves of a read: a boundary grants nothing,
+    so a read it does not allow is denied."""
+    if not documents:
+        return UNEVALUATED
+    statements = [s for document in documents for s in statements_of(document)]
+    denies = [s for s in statements if stops_read(s, service)]
+    allows = [s for s in statements if s.get("Effect") == "Allow" and _reads(s, service)]
+    if not allows or any(_always(s) for s in denies):
+        return DENIED
+    return UNEVALUATED if denies or not any(_always(s) for s in allows) else FULL
 
 
 def _access(principal: Principal, service: str, managed: Mapping[str, list[dict]]) -> Access:
@@ -217,17 +279,24 @@ def _access(principal: Principal, service: str, managed: Mapping[str, list[dict]
     limits: set[str] = set()
     unread = False
     partial = not principal.listed
+    boundary = FULL
+    if principal.boundary is not None:
+        boundary = _boundary(_managed_documents(principal.boundary, managed), service)
+        if boundary == DENIED:
+            return Access(DENIED)
     for label, documents in _documents(principal, managed):
         unread = unread or not documents
         for statement in (s for document in documents for s in statements_of(document)):
+            if statement.get("Effect") == "Deny":
+                if stops_read(statement, service):
+                    if _always(statement):
+                        return Access(DENIED)
+                    limits.add("deny_statement")
+                continue
             if not _touches(statement, service):
                 continue
             full, conditional = _is_full(statement, service), bool(statement.get("Condition"))
-            if statement.get("Effect") == "Deny":
-                if full and not conditional:
-                    return Access(DENIED)
-                limits.add("deny_statement")
-            elif full and statement.get("Effect") == "Allow":
+            if full and statement.get("Effect") == "Allow":
                 everything = {"*", "*:*"} & set(_strings(statement.get("Action")))
                 actions = "*" if everything else f"{service}:*"
                 evidence = f"{principal.uid} {label} actions={actions} resources=*"
@@ -236,12 +305,13 @@ def _access(principal: Principal, service: str, managed: Mapping[str, list[dict]
                 partial = True
     if not allows:
         return Access(UNEVALUATED if partial or unread else NO_ACCESS)
-    if principal.boundary:
+    if boundary != FULL:
         limits.add("permissions_boundary")
     conditional, evidence = min(allows)  # an unconditional Allow comes first
     if conditional:
         limits.add("condition")
-    return Access(FULL, evidence, frozenset(limits), unread)
+    boundary_read = principal.boundary is not None and boundary == FULL
+    return Access(FULL, evidence, frozenset(limits), unread, boundary_read)
 
 
 def holders(facts: PolicyFacts) -> tuple[list[Principal], frozenset[MatchKey]]:
