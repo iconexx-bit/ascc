@@ -134,7 +134,7 @@ is no chain. The SARIF carries the same join: all 16 results carry
 chain without redoing the join.
 
 **What 0.6 means.** It is the confidence that the path exists, not a risk
-score (scoring is on the roadmap). It comes from one heuristic edge:
+score: ASCC does not score risk. It comes from one heuristic edge:
 `profile_role_name` links the instance to the role because the instance
 profile carries the role's name — the AWS console names them that way,
 Terraform does not have to. The `can_access` edge is a wildcard inline policy
@@ -296,12 +296,13 @@ ingest -> correlate -> [export]
 ```
 - Resource-centric normalized schema — the resource is primary,
   findings attach to it (many-to-many)
-- Scanner parsers are isolated: `correlate/` and `schema/` know
-  nothing about Trivy, Prowler, or Checkov
+- Scanner parsers are isolated in `ingest/`: each one turns its tool's output
+  into the same schema
+- The attack graph is the exception: `correlate/graph.py` and
+  `correlate/policies.py` read Prowler's own resource records, the only source
+  of edges so far
 
 **Planned**
-- A `score` stage between correlate and export: deterministic risk score and MITRE
-  ATT&CK mapping
 - PostgreSQL + pgvector will eventually be used for storage and semantic
   correlation
 - SARIF is intended as an export-only target (CI/CD and IDE
@@ -323,7 +324,6 @@ in `.githooks/pre-commit` checks lock and venv drift and runs ruff; gitleaks run
 
 ## Roadmap
 
-- Deterministic risk score with MITRE ATT&CK mapping
 - PostgreSQL backend behind `FactRepository`
 - AWS-signed binding for runtime evidence: the containment lab runs on a real
   EC2 instance, its emitter attaches the instance identity document, and ASCC
