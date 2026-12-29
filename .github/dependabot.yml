@@ -1,7 +1,9 @@
 # Version updates for workflow actions (A1, 2026-10-25). The actions are pinned
 # to commit SHAs (tests/test_env_invariants.py); Dependabot bumps the SHA and the
 # version comment. `ci(deps): ...` headers pass the Commit Lint gate, the default
-# `Bump ...` would not. Python dependencies are not covered here yet.
+# `Bump ...` would not. Python dependencies are not covered: Dependabot runs its own
+# uv and stops on the exact `required-version` in pyproject.toml. Known vulnerabilities
+# in uv.lock are reported by deps-audit.yml instead.
 version: 2
 updates:
   - package-ecosystem: "github-actions"

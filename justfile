@@ -25,6 +25,11 @@ shellcheck:
     uv run --locked --no-build --only-group shellcheck shellcheck --version
     uv run --locked --no-build --only-group shellcheck shellcheck -x -S style scripts/*.sh .githooks/* .claude/hooks/*.sh
 
+# Известные уязвимости во всём, что ставит uv.lock: сначала контроль, затем сверка «проверено N из N».
+# Нужна сеть (pypi.org), поэтому не входит в verify; `just audit --drill` обязан закончиться красным
+audit *args:
+    uv run --locked python scripts/audit_deps.py {{args}}
+
 # Инварианты окружения — гейт для остального
 test-env:
     uv run --locked pytest -m env -q

@@ -1,0 +1,66 @@
+name: Dependency audit
+
+# Daily: an advisory can appear for a lock that has not changed. Not a required
+# check: it does not run on every pull request, and a required check that never
+# reports blocks every merge.
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  pull_request:
+    branches: [main]
+    paths:
+      - "uv.lock"
+      - "pyproject.toml"
+      - "scripts/audit_deps.py"
+      - ".github/workflows/deps-audit.yml"
+  workflow_dispatch:
+    inputs:
+      drill:
+        description: "Audit a known-vulnerable pin: the run must fail and the alert must arrive"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    # The scanner is third-party code: this job holds no secret and a read-only token.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false  # neither reads nor writes the cache the test job uses
+
+      - name: Install just
+        run: |
+          uv tool install rust-just
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Audit uv.lock
+        if: ${{ !inputs.drill }}
+        run: just audit
+
+      - name: Drill
+        if: ${{ inputs.drill }}
+        run: just audit --drill
+
+  notify-failure:
+    runs-on: ubuntu-latest
+    permissions: {}  # posts to a webhook with its own secret; no GITHUB_TOKEN scope needed
+    needs: [audit]
+    if: ${{ always() && needs.audit.result == 'failure' && github.event_name != 'pull_request' }}
+    steps:
+      - name: Notify Discord
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          jq -n --arg text "Dependency audit failed in $GITHUB_REPOSITORY: $RUN_URL" '{content: $text}' |
+            curl -sS --fail -H "Content-Type: application/json" -d @- "$DISCORD_WEBHOOK"
