@@ -1,7 +1,9 @@
 """The README describes the code that exists: no scoring stage, no false isolation.
 
 Risk scoring with a MITRE mapping left the queue (project runbook, A4), so the
-README promises neither. The architecture section used to say that `correlate/`
+README promises neither. Nor does it promise to correlate by similarity: findings
+are joined by exact identifiers with a stated confidence, and no work on pgvector
+is planned (O162). The architecture section used to say that `correlate/`
 and `schema/` know nothing about the scanners, while the attack graph reads
 Prowler's records out of `Finding.raw`; it now names the modules that do, and
 that list is compared with the code.
@@ -55,6 +57,13 @@ def test_readme_plans_no_scoring_stage() -> None:
     promised = [b for b in planned if SCORING.search(b)]
     assert not promised, f"README plans scoring, which is not in the queue: {promised}"
     assert "scoring is on the roadmap" not in " ".join(text.split())
+
+
+def test_readme_plans_no_correlation_by_similarity() -> None:
+    text = _readme()
+    assert "PostgreSQL" in text, "the storage plan is gone: the check would pass vacuously"
+    found = re.findall(r"pgvector|semantic\s+correlation|embeddings?", text, re.IGNORECASE)
+    assert not found, f"README plans correlation by similarity: {found}"
 
 
 def test_readme_names_the_core_modules_that_read_scanner_records() -> None:
