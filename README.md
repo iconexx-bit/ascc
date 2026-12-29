@@ -303,8 +303,8 @@ ingest -> correlate -> [export]
   of edges so far
 
 **Planned**
-- PostgreSQL + pgvector will eventually be used for storage and semantic
-  correlation
+- PostgreSQL for storage, behind the same `FactRepository` interface as the
+  JSONL backend
 - SARIF is intended as an export-only target (CI/CD and IDE
   integration), never as the internal model
 
