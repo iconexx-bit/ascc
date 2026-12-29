@@ -35,7 +35,7 @@ ENTRY_IDS = (
     "ec2_instance_port_ssh_exposed_to_internet",
     "ec2_securitygroup_allow_ingress_from_internet_to_tcp_port_22",
 )
-CAN_ACCESS = 2  # role -> the two bucket nodes (O49); the account is no bucket (O50)
+CAN_ACCESS = 1  # role -> the bucket; its Terraform name is joined by the Name tag (O163)
 # The role AWS manages in the lab account; AdministratorAccess is attached to it (O155).
 ADMIN_ROLE = "aws:iam:role:managed/accountfullaccessrole"
 
@@ -137,7 +137,7 @@ def test_fixture_readme_states_the_real_chain() -> None:
     assert (
         "on the real output it finds one chain, security group -> instance -> role -> "
         "bucket, 3 hops, confidence 0.6; the role's `*/*` inline policy draws "
-        f"{CAN_ACCESS} `can_access` edges, one per bucket node"
+        f"{CAN_ACCESS} `can_access` edge"
     ) in text
 
 

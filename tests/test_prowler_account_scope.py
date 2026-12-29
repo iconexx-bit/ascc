@@ -41,6 +41,12 @@ ROLE_PATH_CLUSTERS = [
         "aws:iam:role:awsserviceroleforsupport",
     ],
 ]
+# Joined by the Name tag of the live resource (O163), not by the name field.
+NAME_TAG_CLUSTERS = [
+    ["aws:ec2:instance:datalake-etl", "aws:ec2:instance:i-0b861a4f57ea57684"],
+    ["aws:ec2:security-group:datalake-etl-sg", "aws:ec2:security-group:sg-0586c5b38f77d2611"],
+    ["aws:s3:bucket:datalake-raw", "aws:s3:bucket:datalake-raw-123456789012"],
+]
 ACCOUNT_KEYS = {f"aws:{service}:account:{ACCOUNT}" for service in ("ec2", "iam", "s3")}
 PSEUDO_KEYS = {
     "aws:s3:bucket:account",
@@ -64,9 +70,9 @@ def _real_run():
     )
 
 
-def test_only_role_path_clusters_remain_on_real_output() -> None:
+def test_only_role_path_and_name_tag_clusters_on_real_output() -> None:
     clusters = sorted(sorted(str(key) for key in c.keys) for c in _real_run().clusters)
-    assert clusters == ROLE_PATH_CLUSTERS
+    assert clusters == sorted(ROLE_PATH_CLUSTERS + NAME_TAG_CLUSTERS)
 
 
 def test_account_wide_checks_sit_on_account_keys() -> None:
