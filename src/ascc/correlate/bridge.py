@@ -12,11 +12,13 @@ from ascc.schema.models import BridgeFact
 class ResourceCluster:
     keys: frozenset[MatchKey]
     facts: tuple[BridgeFact, ...]
+    # Members joined by a Name tag only: they never name the cluster.
+    named: frozenset[MatchKey] = frozenset()
 
     def representative(self) -> MatchKey:
-        def score(key: MatchKey) -> tuple[float, str]:
+        def score(key: MatchKey) -> tuple[bool, float, str]:
             confidences = [f.confidence for f in self.facts if key in (f.left, f.right)]
-            return (max(confidences, default=0.0), str(key))
+            return (key not in self.named, max(confidences, default=0.0), str(key))
 
         return max(self.keys, key=score)
 
@@ -54,7 +56,9 @@ class ResourceCluster:
         return None
 
 
-def build_clusters(facts: Iterable[BridgeFact]) -> list[ResourceCluster]:
+def build_clusters(
+    facts: Iterable[BridgeFact], named: frozenset[MatchKey] = frozenset()
+) -> list[ResourceCluster]:
     facts = list(facts)
     parent: dict[MatchKey, MatchKey] = {}
 
@@ -81,5 +85,6 @@ def build_clusters(facts: Iterable[BridgeFact]) -> list[ResourceCluster]:
     clusters = []
     for keys in groups.values():
         cluster_facts = tuple(f for f in facts if f.left in keys and f.right in keys)
-        clusters.append(ResourceCluster(keys=frozenset(keys), facts=cluster_facts))
+        members = frozenset(keys)
+        clusters.append(ResourceCluster(keys=members, facts=cluster_facts, named=members & named))
     return clusters

@@ -88,6 +88,12 @@ _PROWLER_TYPE_TO_TF_TYPE: dict[str, str] = {
     "AwsEc2SecurityGroup": "aws_security_group",
 }
 
+# Types whose Name tag stands for the resource. An IAM role is not one of them:
+# its ARN carries its real name, and access is read per role.
+_NAME_TAG_TYPES = frozenset({"AwsEc2Instance", "AwsEc2SecurityGroup", "AwsS3Bucket"})
+# EC2 lists an instance for a while after it is gone; its name may be in use again.
+_GONE_STATES = frozenset({"shutting-down", "terminated"})
+
 
 def _parse_timestamp(raw: float | str) -> datetime:
     # Current OCSF output carries epoch seconds; older output and the
@@ -154,6 +160,30 @@ def _resource_tags(resource_data: dict) -> dict[str, str]:
     return tags
 
 
+def _name_tag_key(resource_data: dict) -> MatchKey | None:
+    """The key another scanner builds from this resource's Name tag. Reads
+    passed checks too, so a record in an unknown shape has no name; it is not
+    an error."""
+    data = resource_data.get("data")
+    metadata = data.get("metadata") if isinstance(data, dict) else None
+    metadata = metadata if isinstance(metadata, dict) else {}
+    if metadata.get("state") in _GONE_STATES:
+        return None
+    tags = [
+        (tag.get("key", tag.get("Key")), tag.get("value", tag.get("Value")))
+        for field in (resource_data.get("tags"), metadata.get("tags"))
+        if isinstance(field, list)
+        for tag in field
+        if isinstance(tag, dict)
+    ]
+    name = next((v.strip() for k, v in tags if k == "Name" and isinstance(v, str)), "")
+    if not name:
+        return None
+    tf_type = _PROWLER_TYPE_TO_TF_TYPE[resource_data["type"]]
+    named = resolve(ResourceRef(RefScheme.TERRAFORM, f"{tf_type}.{name}", "prowler"))
+    return named.key if named else None
+
+
 class ProwlerParser(ScannerParser):
     @property
     def scanner_name(self) -> str:
@@ -180,13 +210,58 @@ class ProwlerParser(ScannerParser):
             for entry in entries
             if entry["status_code"] == "FAIL"
         ]
+        live_names = self._live_names(entries)
+        self._record_name_tags(bridge_facts, live_names, resources)
         return ScanRun(
             scanner=self.scanner_name,
             started_at=started_at,
             findings=findings,
             resources=resources,
             bridge_facts=bridge_facts,
+            live_names=live_names,
         )
+
+    def _live_names(self, entries: list[dict]) -> dict[MatchKey, MatchKey | None]:
+        """Every resource of a named type, whatever the result of the check: a
+        resource with no failed check carries its name all the same."""
+        live: dict[MatchKey, MatchKey | None] = {}
+        for entry in entries:
+            for resource_data in entry.get("resources") or ():
+                if not isinstance(resource_data, dict):
+                    continue
+                uid = resource_data.get("uid")
+                if resource_data.get("type") not in _NAME_TAG_TYPES or not isinstance(uid, str):
+                    continue
+                if _account_scope(uid, resource_data.get("name")):
+                    continue
+                own = resolve(ResourceRef(RefScheme.ARN, uid, self.scanner_name))
+                if own is not None:
+                    live[own.key] = _name_tag_key(resource_data) or live.get(own.key)
+        return live
+
+    def _record_name_tags(
+        self,
+        bridge_facts: list[BridgeFact],
+        live_names: dict[MatchKey, MatchKey | None],
+        resources: dict[str, Resource],
+    ) -> None:
+        """One fact per resource with a finding. correlate/names.py decides
+        which of them become links (CLAUDE.md, "Name tag links")."""
+        known = {(fact.left, fact.right) for fact in bridge_facts}
+        for owner, name in live_names.items():
+            resource = resources.get(str(owner))
+            if name is None or name == owner or resource is None:
+                continue
+            fact = BridgeFact(
+                left=owner,
+                right=name,
+                method="name_tag",
+                confidence=0.5,
+                source=self.scanner_name,
+                evidence=f"{resource.refs[0].value} tag:Name={resource.tags.get('Name', name.identifier)}",
+            )
+            if (fact.left, fact.right) not in known:
+                bridge_facts.append(fact)
 
     def _finding(
         self, entry: dict, resources: dict[str, Resource], bridge_facts: list[BridgeFact]

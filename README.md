@@ -286,6 +286,9 @@ Identity resolution is not always deterministic, and bridging across scanners co
 | Confidence | Method | Meaning |
 |---|---|---|
 | 0.95 | `observed_together` | A scanner reported both identifiers in one observation record |
+| 0.5 | `name_tag` | The live resource's Name tag is the name that Trivy or Checkov used; a tag is free text, so this is a claim, not an observation |
+
+A link by Name tag adds findings to a node; it never starts a chain. It is drawn only when exactly one live resource carries the name: a name that several carry is counted and joined to none of them.
 
 Effective confidence for a claim that crosses a bridge is the product of its resolution tier and the bridge, never the bridge alone: `0.5 × 0.95 = 0.475` — exactly the number in the Findings table above.
 
@@ -315,7 +318,7 @@ ingest -> correlate -> [export]
 | `schema/` | Identity resolution with provenance (`MatchKey`, `resolve()`), cluster bridging (`BridgeFact`, `ResourceCluster`) |
 | `ingest/` | Trivy, Prowler, Checkov parsers and the containment lab's `clab/v1` SARIF behind a common `ScannerParser` interface, plus a `sniff()`-based registry dispatcher |
 | `store/` | `FactRepository` with in-memory and JSONL backends; TTL marks facts stale, never deletes; `--store PATH` adds cross-run cluster and ghost membership to SARIF; a store in another format version, or with a corrupt line before the last, is refused with exit code 70 and nothing is written |
-| `correlate/` | `build_clusters()` → `ResourceCluster` (Union-Find clustering, `bridge.py`) + `CorrelationRun` (tag-conflict resolution, `effective_confidence()`, `run.py`); `build_graph()` + `find_chains()` → attack graph and entry-to-target chains (`graph.py`), with the policy facts behind its access edges (`policies.py`) |
+| `correlate/` | `build_clusters()` → `ResourceCluster` (Union-Find clustering, `bridge.py`), with the links by Name tag (`names.py`) + `CorrelationRun` (tag-conflict resolution, `effective_confidence()`, `run.py`); `build_graph()` + `find_chains()` → attack graph and entry-to-target chains (`graph.py`), with the policy facts behind its access edges (`policies.py`) |
 | `export/` | `to_sarif()` — SARIF 2.1.0, deterministic result ordering, `--output PATH` with atomic write; chains and graph stats in `runs[0].properties` |
 
 CI runs lint, format check and tests (including byte-level determinism and SARIF

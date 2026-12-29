@@ -7,6 +7,7 @@ from ascc.schema.identity import MatchKey
 from ascc.schema.models import BridgeFact, Finding, Resource, ScanRun
 
 from .bridge import ResourceCluster, build_clusters
+from .names import NAME_TAG, link_names
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,6 +32,8 @@ class CorrelationRun:
     resources: dict[str, Resource]
     clusters: tuple[ResourceCluster, ...]
     tag_conflicts: tuple[TagConflict, ...]
+    # Names that several live resources carry: not joined (names.py).
+    ambiguous_names: tuple[MatchKey, ...] = ()
 
 
 def correlate(runs: Iterable[ScanRun], *, extra_facts: Iterable[BridgeFact] = ()) -> CorrelationRun:
@@ -38,15 +41,19 @@ def correlate(runs: Iterable[ScanRun], *, extra_facts: Iterable[BridgeFact] = ()
     run's own bridge facts before clustering. Keyword-only with an empty
     default so every pre-existing call site keeps working unchanged."""
     scan_runs = tuple(runs)
-    all_facts = [fact for run in scan_runs for fact in run.bridge_facts]
-    all_facts.extend(extra_facts)
-    clusters = tuple(build_clusters(all_facts))
+    history = tuple(extra_facts)
     resources, tag_conflicts = _merge_resources(scan_runs)
+    links = link_names(scan_runs, history, resources)
+    all_facts = [fact for run in scan_runs for fact in run.bridge_facts]
+    all_facts.extend(history)
+    kept = [fact for fact in all_facts if fact.method != NAME_TAG]
+    clusters = tuple(build_clusters([*kept, *links.facts], named=links.named))
     return CorrelationRun(
         scan_runs=scan_runs,
         resources=resources,
         clusters=clusters,
         tag_conflicts=tag_conflicts,
+        ambiguous_names=links.ambiguous,
     )
 
 
