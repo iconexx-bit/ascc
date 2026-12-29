@@ -21,7 +21,9 @@
       "Read(./fixtures/**)",
       "Read(./pyproject.toml)",
       "Read(./README.md)",
-      "Edit(./src/**)",
+      "Edit(./src/**)"
+    ],
+    "ask": [
       "Edit(./tests/**)"
     ],
     "deny": [
