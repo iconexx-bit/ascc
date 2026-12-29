@@ -156,7 +156,7 @@ def correlate(
         file_okay=False,
         dir_okay=True,
         writable=True,
-        help="Path to a fact store; persists observed_together bridge facts.",
+        help="Path to a fact store; persists the bridge facts of this run.",
     ),
 ) -> None:
     narrate = _check_ai_switch()
@@ -416,6 +416,7 @@ def _graph_limits(chains: list[dict], stats: dict) -> list[str]:
     for name, text in (
         ("unevaluated_roles", "Roles whose access was not evaluated"),
         ("ambiguous_principals", "Roles that share one key, no edge drawn"),
+        ("ambiguous_names", "Names carried by several resources, not joined"),
         ("dropped_edges", "References that match no resource"),
     ):
         if stats.get(name):

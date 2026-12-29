@@ -68,7 +68,7 @@ def test_real_child_findings_sit_on_the_parent() -> None:
     }
 
 
-def test_real_role_policy_findings_lie_on_the_chain() -> None:
+def test_real_findings_lie_on_the_chain() -> None:
     run = correlate(
         [
             ProwlerParser().parse(REAL / "prowler.json"),
@@ -81,7 +81,7 @@ def test_real_role_policy_findings_lie_on_the_chain() -> None:
         for r in results
         if r["ruleId"].startswith("checkov/") and r.get("properties", {}).get("chain_ids")
     ]
-    assert len(on_chain) == 9
+    assert len(on_chain) == 22  # 9 on the role, 13 through a Name tag (O163)
 
 
 def test_child_findings_change_no_chain() -> None:

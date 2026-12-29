@@ -43,6 +43,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ### Fixed
 
+- Trivy and Checkov findings on an instance, a security group or a bucket did
+  not reach the attack chain on real scanner output: Prowler 5.46 names these
+  resources by ID, Trivy and Checkov by their Terraform name. The Name tag of
+  the live resource now joins them (`name_tag`, confidence 0.5). On
+  `fixtures/leaky_data_lake_real` all 27 findings lie on the chain (9 before);
+  the chain, its id and its confidence do not change. The link is drawn only
+  when exactly one live resource carries the name; other names are counted in
+  `graph_stats.ambiguous_names`, and `ascc correlate` prints a line. It makes no
+  node a chain entry. The role no longer has a second `can_access` edge to the
+  bucket's Terraform name. Checked by `tests/test_name_tag_bridge.py`.
 - Checkov findings on `aws_iam_role_policy` and
   `aws_s3_bucket_public_access_block` were tied to no resource. They now sit on
   the role or the bucket their code refers to directly; on

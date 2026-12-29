@@ -100,3 +100,6 @@ class ScanRun:
     resources: dict[str, Resource] = field(default_factory=dict)
     bridge_facts: list[BridgeFact] = field(default_factory=list)
     evidence: list[Evidence] = field(default_factory=list)
+    # Every live resource the scan names, a passed check included, with the key
+    # its Name tag stands for, or None (CLAUDE.md, "Name tag links").
+    live_names: dict[MatchKey, MatchKey | None] = field(default_factory=dict)

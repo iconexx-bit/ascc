@@ -28,9 +28,17 @@ and 11 on a role policy or a public access block by the role or bucket their
 code names. The CLI counts findings that resolve to none. The graph
 reads both layouts: on the real output it finds one chain, security group ->
 instance -> role -> bucket, 3 hops, confidence 0.6; the role's `*/*` inline
-policy draws 2 `can_access` edges, one per bucket node, an upper bound on
-access. Prowler checks of an account-wide setting sit on account nodes
+policy draws 1 `can_access` edge, an upper bound on access. All 27 Trivy and
+Checkov findings lie on that chain: 9 on the role by its own name, 18 through
+the Name tag of a resource (`name_tag`, confidence 0.5). The chain and its edges
+are those of Prowler alone. Prowler checks of an account-wide setting sit on account nodes
 (`aws:s3:account:123456789012` and the like), not on a bucket or an instance.
+
+Prowler's `name` field differs in meaning between the two directories. Here it
+holds the resource's name (`datalake-etl-sg`), so the bridge is
+`observed_together`. Prowler version 5.46.0 writes the ID there for an instance and a
+security group and the full bucket name for a bucket; the short name is in the
+Name tag. The layout test compares JSON paths, not what a field means.
 
 ## Scenario
 

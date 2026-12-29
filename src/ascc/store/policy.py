@@ -6,7 +6,8 @@ double-counting — letting TTL vary with a method's trust — is forbidden.
 
 Method literals and confidence ceilings are ground truth from
 src/ascc/schema/identity.py (arn_parse, terraform_*, filesystem_path_heuristic)
-and src/ascc/ingest/prowler.py (observed_together), src/ascc/ingest/clab.py
+and src/ascc/ingest/prowler.py (observed_together, name_tag: free text that
+anyone who may tag the resource writes), src/ascc/ingest/clab.py
 (operator_declared: a resource the operator names, never observed; run_bound,
 superseded by the next lab run). "llm" is a forward contract: no producer
 exists yet, capped at 0.3 per the documented invariant.
@@ -34,6 +35,7 @@ TTL: dict[str, timedelta | None] = {
     "terraform_generated_id_unbridged": _THIRTY_DAYS,
     "filesystem_path_heuristic": _THIRTY_DAYS,
     "observed_together": _SEVEN_DAYS,
+    "name_tag": _SEVEN_DAYS,
     "llm": _THIRTY_DAYS,
     "operator_declared": _SEVEN_DAYS,
 }
@@ -44,6 +46,7 @@ MAX_CONFIDENCE: dict[str, float] = {
     "terraform_generated_id_unbridged": 0.4,
     "filesystem_path_heuristic": 0.5,
     "observed_together": 0.95,
+    "name_tag": 0.5,
     "llm": 0.3,
     "operator_declared": 0.5,
 }

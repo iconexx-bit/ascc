@@ -117,7 +117,7 @@ def test_ttl_and_confidence_cover_same_methods() -> None:
 
 def test_every_known_method_has_a_policy() -> None:
     """Ground truth from grep over src/ascc/. A sixth producer must land here."""
-    known = {*RESOLUTION_METHODS, "observed_together", "llm"}
+    known = {*RESOLUTION_METHODS, "observed_together", "name_tag", "llm"}
     assert known <= set(TTL)
 
 
@@ -132,6 +132,7 @@ def test_max_confidence_matches_resolution_tiers() -> None:
 def test_max_confidence_matches_bridge_tier() -> None:
     """Mirrors src/ascc/ingest/prowler.py — the only BridgeFact producer."""
     assert MAX_CONFIDENCE["observed_together"] == 0.95
+    assert MAX_CONFIDENCE["name_tag"] == 0.5
 
 
 def test_resolution_confidence_is_monotonic() -> None:

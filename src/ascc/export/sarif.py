@@ -214,6 +214,9 @@ def _graph_stats(graph: Graph, chains: tuple[Chain, ...]) -> dict:
     if graph.ambiguous_principals:
         # Several roles behind one node key: no edge is guessed (O155).
         stats["ambiguous_principals"] = graph.ambiguous_principals
+    if graph.ambiguous_names:
+        # A Name tag on several live resources joins none of them (O163).
+        stats["ambiguous_names"] = graph.ambiguous_names
     items = [item for node in graph.nodes for item in node.evidence]
     if items:
         # Evidence on a node no chain reaches is still counted, never dropped silently.

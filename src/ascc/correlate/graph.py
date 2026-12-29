@@ -110,6 +110,8 @@ class Graph:
     # Nodes where the role an instance assumes and the role that has access can
     # be different ones: no edge is drawn to or from them.
     ambiguous_principals: int = 0
+    # Names that several live resources carry: their findings join no node.
+    ambiguous_names: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,7 +134,9 @@ def _sort_key(key: MatchKey) -> str:
 def build_graph(run: CorrelationRun) -> Graph:
     node_of: dict[MatchKey, MatchKey] = {}
     members: dict[MatchKey, set[MatchKey]] = {}
+    named: set[MatchKey] = set()
     for cluster in run.clusters:
+        named |= cluster.named
         rep = cluster.representative()
         members[rep] = set(cluster.keys)
         for key in cluster.keys:
@@ -156,7 +160,8 @@ def build_graph(run: CorrelationRun) -> Graph:
                 rep = node_of[key]
                 if account:
                     accounts[rep].add(account)
-                if finding.category is Category.NETWORK_EXPOSURE:
+                # A Name tag adds findings to a node; it does not open the node.
+                if finding.category is Category.NETWORK_EXPOSURE and key not in named:
                     entries[rep].add(f"{finding.scanner}:{finding.rule_id}")
 
     evidence: dict[MatchKey, list[Evidence]] = {rep: [] for rep in members}
@@ -210,6 +215,7 @@ def build_graph(run: CorrelationRun) -> Graph:
         non_principal_wildcards=len(non_principal),
         unevaluated_roles=sum(is_unevaluated(node, facts) for node in assumed),
         ambiguous_principals=len(ambiguous),
+        ambiguous_names=len(run.ambiguous_names),
     )
 
 
