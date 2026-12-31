@@ -5,7 +5,7 @@ description = "AI Security Command Center — correlation layer over Trivy, Prow
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
-authors = [{ name = "Yevhen Bashtanenko" }]
+authors = [{ name = "Yev B" }]
 dependencies = [
     "typer>=0.12",
     "rich>=13.7",
